@@ -24,6 +24,8 @@ type Donor = {
   status: string;
   created_at: string;
   country: string;
+  wants_receipt?: boolean | null;
+  address?: string | null;
   is_recurring_master?: boolean;
   recurring_active?: boolean;
   parent_donor_id?: string;
@@ -105,6 +107,16 @@ export default function AdminDonationsPage() {
 
     await supabase.from("donors").update(updateData).eq("id", id);
     fetchDonors();
+  };
+
+  const receiptBadge = (donor: Donor) => {
+    if (donor.wants_receipt && donor.address?.trim()) {
+      return <span className="text-xs text-green-700 bg-green-50 px-2 py-1 rounded-full whitespace-nowrap">🧾 Receipt requested</span>;
+    }
+    if (donor.wants_receipt) {
+      return <span className="text-xs text-amber-700 bg-amber-50 px-2 py-1 rounded-full whitespace-nowrap">⚠️ No address</span>;
+    }
+    return <span className="text-xs text-gray-400 bg-gray-50 px-2 py-1 rounded-full whitespace-nowrap">No receipt</span>;
   };
 
   const handleConfirmAndSend = async (lang: 'de' | 'en', sendEmail: boolean) => {
@@ -556,6 +568,7 @@ export default function AdminDonationsPage() {
                     <th className="text-left text-xs text-gray-400 font-medium px-4 py-3">Type</th>
                     <th className="text-left text-xs text-gray-400 font-medium px-4 py-3">Country</th>
                     <th className="text-left text-xs text-gray-400 font-medium px-4 py-3">Status</th>
+                    <th className="text-left text-xs text-gray-400 font-medium px-4 py-3">Receipt</th>
                     <th className="text-left text-xs text-gray-400 font-medium px-4 py-3">Date</th>
                     <th className="text-left text-xs text-gray-400 font-medium px-4 py-3">Actions</th>
                   </tr>
@@ -579,6 +592,7 @@ export default function AdminDonationsPage() {
                       </td>
                       <td className="px-4 py-3 text-xs text-gray-500">{donor.country || '—'}</td>
                       <td className="px-4 py-3">{statusBadge(donor.status)}</td>
+                      <td className="px-4 py-3">{receiptBadge(donor)}</td>
                       <td className="px-4 py-3 text-xs text-gray-400">
                         {new Date(donor.created_at).toLocaleDateString()}
                       </td>
