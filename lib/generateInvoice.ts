@@ -11,84 +11,93 @@ type Donor = {
   payment_method: string;
   status: string;
   created_at: string;
+  wants_receipt?: boolean | null;
+  address?: string | null;
 };
 
 const ORG = {
   name: 'German Humanitarian Relief Organization e.V.',
   address: 'Kulenkampffallee 193, 28213 Bremen',
-  email: 'info@ghar-ngo.com',
-  phone: '+4915733269715',
-  website: 'www.ghar-ngo.com',
   steuernummer: '60/147/03398',
-  vereinsregister: 'VR 8792 HB — Amtsgericht Bremen',
   finanzamt: 'Finanzamt Bremen',
   freistellung: '10.03.2026',
-  bankName: 'Wise',
-  iban: 'BE88 9053 4986 3041',
-  bic: 'TRWIBEB1XXX',
   signatory: 'Eman Saad',
 };
 
+// Wording follows the official model (Muster 034122) as approved by the
+// Steuerberater. DO NOT edit these texts or add a project name here:
+// any change may make the receipt "modified from the model".
+const PURPOSES_DE =
+  'mildtätiger Zwecke, der Hilfe für politisch, rassistisch oder religiös Verfolgte, für Flüchtlinge, Vertriebene, Kriegsopfer, Kriegshinterbliebene, Kriegsbeschädigte und Kriegsgefangene, Zivilbeschädigte und Behinderte sowie Hilfe für Opfer von Straftaten (§ 52 Abs. 2 Satz 1 Nr. 10 AO), der Volks- und Berufsbildung (§ 52 Abs. 2 Satz 1 Nr. 7 AO) und der Entwicklungszusammenarbeit (§ 52 Abs. 2 Satz 1 Nr. 15 AO)';
+
 const TEXTS = {
   de: {
-    title: 'Zuwendungsbestaetigung',
-    subtitle: 'Bestaetigung ueber Geldzuwendungen',
     invoiceNo: 'Belegnummer',
-    date: 'Datum',
-    donor: 'Zuwendender',
-    name: 'Name',
-    email: 'E-Mail',
-    amount: 'Betrag der Zuwendung',
-    amountWords: 'in Buchstaben',
-    donationType: 'Art der Zuwendung',
-    once: 'Einmalige Zahlung',
-    monthly: 'Monatliche Zahlung',
-    paymentMethod: 'Zahlungsweg',
-    bank: 'Ueberweisung',
-    paypal: 'PayPal',
-    project: 'Verwendungszweck',
-    legalText: 'Wir sind wegen Foerderung der Hilfe fuer Verfolgte, Fluechtlinge sowie Entwicklungszusammenarbeit nach dem Freistellungsbescheid des Finanzamts Bremen vom {date}, Steuernummer {steuernummer}, von der Koerperschaftsteuer befreit.',
-    legalText2: 'Es wird bestaetigt, dass die Zuwendung nur zur Foerderung der gemeinnuetzigen Zwecke verwendet wird. Keine Gegenleistung wurde erbracht.',
-    signatureLabel: 'Ort, Datum und Unterschrift des Zuwendungsempfaengers',
-    signatoryRole: 'Vorsitzende',
-    footerOrg: 'German Humanitarian Relief Organization e.V.',
+    title: 'Bestätigung über Geldzuwendungen',
+    subtitle:
+      'im Sinne des § 10b des Einkommensteuergesetzes an eine der in § 5 Abs. 1 Nr. 9 des Körperschaftsteuergesetzes bezeichneten Körperschaften, Personenvereinigungen oder Vermögensmassen',
+    donor: 'Name und Anschrift des Zuwendenden:',
+    amountFigures: 'Betrag der Zuwendung – in Ziffern:',
+    amountWords: '– in Buchstaben:',
+    date: 'Tag der Zuwendung:',
+    waiver: 'Es handelt sich um den Verzicht auf Erstattung von Aufwendungen:',
+    yes: 'Ja',
+    no: 'Nein',
+    confirm: `Es wird bestätigt, dass die Zuwendung nur zur Förderung ${PURPOSES_DE} verwendet wird.`,
+    finanzamt:
+      `Die Einhaltung der satzungsmäßigen Voraussetzungen nach den §§ 51, 59, 60 und 61 AO wurde vom ${ORG.finanzamt}, StNr. ${ORG.steuernummer}, mit Bescheid vom ${ORG.freistellung} nach § 60a AO gesondert festgestellt. Wir fördern nach unserer Satzung mildtätige Zwecke, die Hilfe für politisch, rassistisch oder religiös Verfolgte, für Flüchtlinge, Vertriebene, Kriegsopfer, Kriegshinterbliebene, Kriegsbeschädigte und Kriegsgefangene, Zivilbeschädigte und Behinderte sowie Hilfe für Opfer von Straftaten (§ 52 Abs. 2 Satz 1 Nr. 10 AO), die Volks- und Berufsbildung (§ 52 Abs. 2 Satz 1 Nr. 7 AO) und die Entwicklungszusammenarbeit (§ 52 Abs. 2 Satz 1 Nr. 15 AO).`,
+    place: 'Bremen, den',
+    signatureLabel: '(Ort, Datum und Unterschrift des Zuwendungsempfängers)',
+    role: 'Vorstand',
+    noteTitle: 'Hinweis:',
+    notes: [
+      'Wer vorsätzlich oder grob fahrlässig eine unrichtige Zuwendungsbestätigung erstellt oder veranlasst, dass Zuwendungen nicht zu den in der Zuwendungsbestätigung angegebenen steuerbegünstigten Zwecken verwendet werden, haftet für die entgangene Steuer (§ 10b Abs. 4 EStG, § 9 Abs. 3 KStG, § 9 Nr. 5 GewStG).',
+      'Diese Bestätigung wird nicht als Nachweis für die steuerliche Berücksichtigung der Zuwendung anerkannt, wenn das Datum des Freistellungsbescheides länger als 5 Jahre bzw. das Datum der Feststellung der Einhaltung der satzungsmäßigen Voraussetzungen nach § 60a Abs. 1 AO länger als 3 Jahre seit Ausstellung des Bescheides zurückliegt (§ 63 Abs. 5 AO).',
+    ],
+    translationNote: '',
+    euro: 'EUR',
   },
   en: {
-    title: 'Donation Receipt',
-    subtitle: 'Confirmation of Monetary Donation',
-    invoiceNo: 'Receipt No.',
-    date: 'Date',
-    donor: 'Donor',
-    name: 'Name',
-    email: 'Email',
-    amount: 'Donation Amount',
-    amountWords: 'In words',
-    donationType: 'Donation Type',
-    once: 'One-time',
-    monthly: 'Monthly',
-    paymentMethod: 'Payment Method',
-    bank: 'Bank Transfer',
-    paypal: 'PayPal',
-    project: 'Purpose',
-    legalText: 'We are exempt from corporate tax by the decision of Finanzamt Bremen dated {date}, tax number {steuernummer}, for promoting humanitarian aid and development cooperation.',
-    legalText2: 'It is confirmed that the donation will be used exclusively for the stated charitable purposes. No goods or services were provided in return.',
-    signatureLabel: 'Place, Date and Signature of Recipient',
-    signatoryRole: 'Chairperson',
-    footerOrg: 'German Humanitarian Relief Organization e.V.',
+    invoiceNo: 'Receipt no.',
+    title: 'Confirmation of Monetary Donations',
+    subtitle:
+      'pursuant to § 10b of the Income Tax Act, to a corporation, association or estate named in § 5(1) no. 9 of the Corporate Income Tax Act',
+    donor: 'Name and address of the donor:',
+    amountFigures: 'Amount of the donation – in figures:',
+    amountWords: '– in words:',
+    date: 'Date of the donation:',
+    waiver: 'This donation is a waiver of reimbursement of expenses:',
+    yes: 'Yes',
+    no: 'No',
+    confirm:
+      'It is confirmed that the donation will be used only to promote charitable purposes, aid for politically, racially or religiously persecuted persons, refugees, displaced persons, war victims, war survivors, war-disabled persons and prisoners of war, civilian victims, persons with disabilities and aid for victims of crime (§ 52(2) sentence 1 no. 10 AO), general and vocational education (no. 7) and development cooperation (no. 15).',
+    finanzamt:
+      `The ${ORG.finanzamt} (tax no. ${ORG.steuernummer}) determined by notice dated ${ORG.freistellung} under § 60a AO that our articles of association meet the requirements of §§ 51, 59, 60 and 61 AO. According to our articles of association, we promote charitable purposes, aid for politically, racially or religiously persecuted persons, refugees, displaced persons, war victims, war survivors, war-disabled persons and prisoners of war, civilian victims, persons with disabilities and aid for victims of crime (§ 52(2) sentence 1 no. 10 AO), general and vocational education (no. 7) and development cooperation (no. 15).`,
+    place: 'Bremen,',
+    signatureLabel: '(Place, date and signature of the recipient)',
+    role: 'Vorstand',
+    noteTitle: 'Note:',
+    notes: [
+      'Anyone who intentionally or through gross negligence issues an incorrect donation receipt, or causes donations not to be used for the tax-privileged purposes stated, is liable for the lost tax (§ 10b(4) EStG, § 9(3) KStG, § 9 no. 5 GewStG).',
+      'This confirmation is not accepted as proof for tax purposes if the date of the determination of compliance with the statutory requirements under § 60a(1) AO is more than 3 years past (§ 63(5) AO).',
+    ],
+    translationNote:
+      'Courtesy translation for information only. Only the German version is valid as a donation receipt for tax purposes.',
+    euro: 'EUR',
   },
 };
 
 function amountToWords(amount: number, lang: 'de' | 'en'): string {
   const ones = lang === 'de'
-    ? ['', 'ein', 'zwei', 'drei', 'vier', 'fuenf', 'sechs', 'sieben', 'acht', 'neun',
-       'zehn', 'elf', 'zwoelf', 'dreizehn', 'vierzehn', 'fuenfzehn', 'sechzehn',
+    ? ['', 'ein', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun',
+       'zehn', 'elf', 'zwölf', 'dreizehn', 'vierzehn', 'fünfzehn', 'sechzehn',
        'siebzehn', 'achtzehn', 'neunzehn']
     : ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine',
        'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen',
        'seventeen', 'eighteen', 'nineteen'];
 
   const tens = lang === 'de'
-    ? ['', '', 'zwanzig', 'dreissig', 'vierzig', 'fuenfzig', 'sechzig', 'siebzig', 'achtzig', 'neunzig']
+    ? ['', '', 'zwanzig', 'dreißig', 'vierzig', 'fünfzig', 'sechzig', 'siebzig', 'achtzig', 'neunzig']
     : ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
 
   const hundreds = lang === 'de' ? 'hundert' : 'hundred';
@@ -139,203 +148,159 @@ function generateReceiptNumber(donorId: string, date: string): string {
   return `GHAR-${year}-${shortId}`;
 }
 
+// Official receipt requires the donor's full address (form field "Name und Anschrift").
+export function canIssueReceipt(donor: Donor): boolean {
+  return !!(donor.wants_receipt && donor.address && donor.address.trim());
+}
+
+function donorAddressLines(donor: Donor): string[] {
+  if (!donor.address) return [];
+  return donor.address.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+}
+
 export function generateInvoice(donor: Donor, lang: 'de' | 'en') {
   const t = TEXTS[lang];
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const receiptNo = generateReceiptNumber(donor.id, donor.created_at);
-  const donationDate = new Date(donor.created_at).toLocaleDateString('de-DE');
-  const issueDate = new Date().toLocaleDateString('de-DE');
+  const donationDate = new Date(donor.created_at).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  const issueDate = new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
-  const primaryColor: [number, number, number] = [26, 111, 160];
-  const darkColor: [number, number, number] = [42, 42, 42];
-  const grayColor: [number, number, number] = [100, 100, 100];
+  const primary: [number, number, number] = [26, 111, 160];
+  const dark: [number, number, number] = [30, 30, 30];
+  const gray: [number, number, number] = [100, 100, 100];
+  const L = 15;
+  const W = 180;
 
-// ─── HEADER — WHITE + LOGO ────────────────────────────
-doc.setFillColor(255, 255, 255);
-doc.rect(0, 0, 210, 32, 'F');
-
-// GHAR Logo image
-doc.addImage(logoBase64, 'PNG', 12, 4, 40, 20);
-
-// Org name next to logo
-doc.setTextColor(...darkColor);
-doc.setFontSize(10);
-doc.setFont('helvetica', 'bold');
-doc.text('German Humanitarian Relief Organization e.V.', 57, 13);
-doc.setFont('helvetica', 'normal');
-doc.setFontSize(7.5);
-doc.setTextColor(...grayColor);
-doc.text(`Steuernummer: ${ORG.steuernummer} | Vereinsregister: ${ORG.vereinsregister}`, 57, 19);
-
-  // Receipt number top right
-  doc.setFontSize(8);
-  doc.setTextColor(...grayColor);
-  doc.text(`${t.invoiceNo}: ${receiptNo}`, 198, 10, { align: 'right' });
-  doc.text(`${t.date}: ${issueDate}`, 198, 16, { align: 'right' });
-
-  // Header bottom border
-  doc.setDrawColor(...primaryColor);
-  doc.setLineWidth(0.8);
-  doc.line(12, 30, 198, 30);
-
-  // ─── TITLE ────────────────────────────────────────────
-  doc.setTextColor(...primaryColor);
-  doc.setFontSize(15);
+  // ─── HEADER: logo left, org data right ─────────────────
+  doc.addImage(logoBase64, 'PNG', L, 8, 40, 20);
+  doc.setTextColor(...dark);
   doc.setFont('helvetica', 'bold');
-  doc.text(t.title, 105, 42, { align: 'center' });
-
-  doc.setFontSize(9);
+  doc.setFontSize(10);
+  doc.text(ORG.name, 195, 14, { align: 'right' });
   doc.setFont('helvetica', 'normal');
-  doc.setTextColor(...grayColor);
-  doc.text(t.subtitle, 105, 49, { align: 'center' });
-
-  doc.setDrawColor(220, 220, 220);
-  doc.setLineWidth(0.3);
-  doc.line(15, 53, 195, 53);
-
-  // ─── DONOR INFO ───────────────────────────────────────
-  let y = 62;
-
-  doc.setFillColor(245, 248, 252);
-  doc.roundedRect(15, y - 4, 180, 28, 2, 2, 'F');
-
-  doc.setFontSize(9);
+  doc.setFontSize(8.5);
+  doc.text(ORG.address, 195, 19.5, { align: 'right' });
   doc.setFont('helvetica', 'bold');
-  doc.setTextColor(...primaryColor);
-  doc.text(t.donor, 20, y + 2);
-
+  doc.text(`${t.invoiceNo}: `, 195 - doc.getTextWidth(receiptNo), 25, { align: 'right' });
   doc.setFont('helvetica', 'normal');
-  doc.setTextColor(...darkColor);
-  doc.setFontSize(9);
-  doc.text(`${t.name}: ${donor.name}`, 20, y + 9);
-  doc.text(`${t.email}: ${donor.email}`, 20, y + 15);
-  doc.text(`${t.date}: ${donationDate}`, 110, y + 9);
+  doc.text(receiptNo, 195, 25, { align: 'right' });
 
-  // ─── AMOUNT BOX (single box) ──────────────────────────
-  y += 36;
-
-  doc.setDrawColor(...primaryColor);
+  doc.setDrawColor(...primary);
   doc.setLineWidth(0.5);
-  doc.rect(15, y, 180, 28);
+  doc.line(L, 32, 195, 32);
 
-  // Label
-  doc.setTextColor(...grayColor);
-  doc.setFontSize(8);
-  doc.setFont('helvetica', 'normal');
-  doc.text(t.amount, 20, y + 7);
-
-  // Amount in numbers
-  doc.setTextColor(...darkColor);
-  doc.setFontSize(15);
+  // ─── TITLE ─────────────────────────────────────────────
+  let y = 42;
+  doc.setTextColor(...primary);
   doc.setFont('helvetica', 'bold');
-  doc.text(`EUR ${donor.amount.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, 20, y + 17);
-
-  // Divider line inside box
-  doc.setDrawColor(220, 220, 220);
-  doc.setLineWidth(0.2);
-  doc.line(15, y + 20, 195, y + 20);
-
-  // Amount in words
-  doc.setTextColor(...grayColor);
-  doc.setFontSize(7.5);
-  doc.setFont('helvetica', 'normal');
-  doc.text(`${t.amountWords}: `, 20, y + 26);
-  doc.setTextColor(...darkColor);
+  doc.setFontSize(15);
+  doc.text(t.title, 105, y, { align: 'center' });
+  y += 6;
+  doc.setTextColor(...dark);
   doc.setFont('helvetica', 'italic');
-  const words = amountToWords(donor.amount, lang);
-  doc.text(words, 48, y + 26);
+  doc.setFontSize(8.5);
+  const sub = doc.splitTextToSize(t.subtitle, 170);
+  doc.text(sub, 105, y, { align: 'center' });
+  y += sub.length * 4 + 6;
 
-  // ─── DETAILS TABLE ────────────────────────────────────
-  y += 36;
-
-  const details = [
-    [t.donationType, donor.donation_type === 'monthly' ? t.monthly : t.once],
-    [t.paymentMethod, donor.payment_method === 'paypal' ? t.paypal : t.bank],
-    [t.project, donor.project],
-    ['Finanzamt', ORG.finanzamt],
-    ['Freistellungsbescheid', ORG.freistellung],
-  ];
-
-  details.forEach((row, i) => {
-    if (i % 2 === 0) {
-      doc.setFillColor(248, 250, 252);
-      doc.rect(15, y, 180, 8, 'F');
-    }
-    doc.setFontSize(8.5);
-    doc.setFont('helvetica', 'bold');
-    doc.setTextColor(...grayColor);
-    doc.text(row[0], 20, y + 5.5);
-    doc.setFont('helvetica', 'normal');
-    doc.setTextColor(...darkColor);
-    doc.text(row[1], 100, y + 5.5);
-    y += 8;
+  // ─── DONOR ─────────────────────────────────────────────
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9.5);
+  doc.text(t.donor, L, y);
+  y += 5.5;
+  doc.setFont('helvetica', 'normal');
+  const donorLines = [donor.name, ...donorAddressLines(donor)];
+  donorLines.forEach((line) => {
+    doc.text(line, L, y);
+    y += 5;
   });
+  y += 3;
 
-  // ─── LEGAL TEXT (mandatory) ───────────────────────────
+  // ─── AMOUNT / DATE ─────────────────────────────────────
+  const amountStr = donor.amount.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const labelValue = (label: string, value: string) => {
+    doc.setFont('helvetica', 'bold');
+    const w = doc.getTextWidth(label);
+    doc.text(label, L, y);
+    doc.setFont('helvetica', 'normal');
+    doc.text(value, L + w + 2, y);
+    y += 6;
+  };
+  labelValue(t.amountFigures, `${amountStr} ${t.euro}`);
+  labelValue(t.amountWords, amountToWords(donor.amount, lang));
+  labelValue(t.date, donationDate);
+  y += 3;
+
+  // ─── WAIVER CHECKBOXES (Nein pre-marked) ───────────────
+  doc.setFontSize(9.5);
+  doc.text(t.waiver, L, y);
+  let x = L + doc.getTextWidth(t.waiver) + 5;
+  const box = (bx: number, checked: boolean, label: string, bold: boolean) => {
+    doc.setDrawColor(...dark);
+    doc.setLineWidth(0.25);
+    doc.rect(bx, y - 3, 3.2, 3.2);
+    if (checked) {
+      doc.setLineWidth(0.4);
+      doc.line(bx + 0.5, y - 2.5, bx + 2.7, y - 0.3);
+      doc.line(bx + 2.7, y - 2.5, bx + 0.5, y - 0.3);
+    }
+    doc.setFont('helvetica', bold ? 'bold' : 'normal');
+    doc.text(label, bx + 5, y);
+    return bx + 5 + doc.getTextWidth(label) + 5;
+  };
+  x = box(x, false, t.yes, true);
+  box(x, true, t.no, true);
   y += 8;
 
-  doc.setDrawColor(220, 220, 220);
+  // ─── LEGAL PARAGRAPHS ──────────────────────────────────
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9.5);
+  const p1 = doc.splitTextToSize(t.confirm, W);
+  doc.text(p1, L, y);
+  y += p1.length * 4 + 4;
+  const p2 = doc.splitTextToSize(t.finanzamt, W);
+  doc.text(p2, L, y);
+  y += p2.length * 4 + 8;
+
+  // ─── PLACE / DATE / SIGNATURE ──────────────────────────
+  doc.text(`${t.place} ${issueDate}`, L, y);
+  y += 16; // space for handwritten / electronic signature
+  doc.setDrawColor(...gray);
   doc.setLineWidth(0.3);
-  doc.line(15, y, 195, y);
-  y += 7;
-
-  const legalText = t.legalText
-    .replace('{date}', ORG.freistellung)
-    .replace('{steuernummer}', ORG.steuernummer);
-
-  doc.setFontSize(8);
-  doc.setFont('helvetica', 'normal');
-  doc.setTextColor(...darkColor);
-  const splitLegal = doc.splitTextToSize(legalText, 175);
-  doc.text(splitLegal, 15, y);
-  y += splitLegal.length * 4.5 + 4;
-
-  const splitLegal2 = doc.splitTextToSize(t.legalText2, 175);
-  doc.text(splitLegal2, 15, y);
-  y += splitLegal2.length * 4.5 + 12;
-
-  // ─── SIGNATURE ────────────────────────────────────────
-  doc.setDrawColor(...grayColor);
-  doc.setLineWidth(0.3);
-  doc.line(15, y, 90, y);
-
+  doc.line(L, y, L + 85, y);
+  y += 4;
   doc.setFontSize(7.5);
-  doc.setTextColor(...grayColor);
-  doc.text(t.signatureLabel, 15, y + 5);
+  doc.setTextColor(...gray);
+  doc.text(t.signatureLabel, L, y);
+  y += 5;
+  doc.setFontSize(9.5);
+  doc.setTextColor(...dark);
+  doc.text(`${ORG.signatory}, ${t.role}`, L, y);
+  y += 8;
 
-  doc.setFontSize(9);
+  // ─── NOTE ──────────────────────────────────────────────
+  doc.setDrawColor(200, 200, 200);
+  doc.setLineWidth(0.2);
+  doc.line(L, y, 195, y);
+  y += 5;
   doc.setFont('helvetica', 'bold');
-  doc.setTextColor(...darkColor);
-  doc.text(`Bremen, ${issueDate}`, 15, y + 12);
-  doc.text(ORG.signatory, 15, y + 19);
-  doc.setFont('helvetica', 'normal');
-  doc.setTextColor(...grayColor);
-  doc.setFontSize(8);
-  doc.text(t.signatoryRole, 15, y + 25);
-
-  // ─── BANK DETAILS ─────────────────────────────────────
-  doc.setFillColor(245, 248, 252);
-  doc.roundedRect(110, y - 3, 85, 35, 2, 2, 'F');
-  doc.setFontSize(8);
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(...primaryColor);
-  doc.text('Bankverbindung / Bank Details', 152, y + 4, { align: 'center' });
-  doc.setFont('helvetica', 'normal');
-  doc.setTextColor(...darkColor);
-  doc.text(`Bank: ${ORG.bankName}`, 115, y + 11);
-  doc.text(`IBAN: ${ORG.iban}`, 115, y + 17);
-  doc.text(`BIC: ${ORG.bic}`, 115, y + 23);
-
-  // ─── FOOTER — ORG INFO ────────────────────────────────
-  doc.setFillColor(...primaryColor);
-  doc.rect(0, 280, 210, 17, 'F');
   doc.setFontSize(7.5);
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(255, 255, 255);
-  doc.text(ORG.name, 105, 286, { align: 'center' });
+  doc.text(t.noteTitle, L, y);
+  y += 4;
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7);
-  doc.text(`${ORG.address} | ${ORG.email} | ${ORG.website} | ${ORG.phone}`, 105, 292, { align: 'center' });
+  doc.setFontSize(7.5);
+  t.notes.forEach((n) => {
+    const lines = doc.splitTextToSize(n, W);
+    doc.text(lines, L, y);
+    y += lines.length * 3.6 + 2;
+  });
+
+  if (t.translationNote) {
+    y += 2;
+    doc.setFont('helvetica', 'italic');
+    doc.setTextColor(...primary);
+    doc.text(doc.splitTextToSize(t.translationNote, W), L, y);
+  }
 
   return { doc, receiptNo };
 }
