@@ -43,20 +43,10 @@ export async function POST(req: NextRequest) {
       // إرسال الفاتورة تلقائياً
       if (donor) {
         try {
-          const { generateInvoice } = await import('@/lib/generateInvoice');
-          const { doc, receiptNo } = generateInvoice(donor, 'de');
-          const pdfBlob = doc.output('blob');
-          const formData = new FormData();
-          formData.append('pdf', pdfBlob, `GHAR-Receipt-${receiptNo}.pdf`);
-          formData.append('email', donor.email);
-          formData.append('name', donor.name);
-          formData.append('lang', 'de');
-          formData.append('receiptNo', receiptNo);
-          formData.append('amount', donor.amount.toString());
-
+          const { buildDonationEmailForm } = await import('@/lib/buildDonationEmail');
           await fetch(`${process.env.NEXT_PUBLIC_APP_URL}/api/send-invoice`, {
             method: 'POST',
-            body: formData,
+            body: buildDonationEmailForm(donor, 'de'),
           });
         } catch (_error) {
           console.error('Failed to send invoice:', _error);

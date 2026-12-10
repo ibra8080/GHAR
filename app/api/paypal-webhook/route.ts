@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import { generateInvoice } from '@/lib/generateInvoice';
+import { buildDonationEmailForm } from '@/lib/buildDonationEmail';
 
 
 const supabase = createClient(
@@ -14,31 +14,11 @@ async function verifyPayPalWebhook(req: NextRequest, _body: string): Promise<boo
   return secret === process.env.PAYPAL_WEBHOOK_SECRET;
 }
 
-async function sendInvoiceEmail(donor: {
-  id: string;
-  name: string;
-  email: string;
-  amount: number;
-  donation_type: string;
-  project: string;
-  payment_method: string;
-  status: string;
-  created_at: string;
-}) {
+async function sendInvoiceEmail(donor: Parameters<typeof buildDonationEmailForm>[0]) {
   try {
-    const { doc, receiptNo } = generateInvoice(donor, 'de');
-    const pdfBlob = doc.output('blob');
-    const formData = new FormData();
-    formData.append('pdf', pdfBlob, `GHAR-Receipt-${receiptNo}.pdf`);
-    formData.append('email', donor.email);
-    formData.append('name', donor.name);
-    formData.append('lang', 'de');
-    formData.append('receiptNo', receiptNo);
-    formData.append('amount', donor.amount.toString());
-
     await fetch(`${process.env.NEXT_PUBLIC_APP_URL}/api/send-invoice`, {
       method: 'POST',
-      body: formData,
+      body: buildDonationEmailForm(donor, 'de'),
     });
   } catch (error) {
     console.error('Send invoice error:', error);
