@@ -135,6 +135,11 @@ export default function DonateClient({
   const [stripeLoading, setStripeLoading] = useState(false);
   const [donorId, setDonorId] = useState<string | null>(null);
   const [emailError, setEmailError] = useState("");
+  const [wantsReceipt, setWantsReceipt] = useState(false);
+  const [street, setStreet] = useState("");
+  const [zip, setZip] = useState("");
+  const [addrCity, setAddrCity] = useState("");
+  const [addrCountry, setAddrCountry] = useState("");
   const qrCanvasRef = useRef<HTMLCanvasElement>(null);
   const t = useTranslations("donate");
   const locale = useLocale();
@@ -147,7 +152,12 @@ export default function DonateClient({
     return re.test(val);
   };
 
-  const isFormValid = !!(firstName && lastName && email && finalAmount && !emailError && validateEmail(email));
+  const addressComplete = !!(street.trim() && zip.trim() && addrCity.trim() && addrCountry.trim());
+  const receiptFields = wantsReceipt
+    ? { wants_receipt: true, address: `${street.trim()}\n${zip.trim()} ${addrCity.trim()}\n${addrCountry.trim()}` }
+    : { wants_receipt: false, address: null };
+
+  const isFormValid = !!(firstName && lastName && email && finalAmount && !emailError && validateEmail(email) && (!wantsReceipt || addressComplete));
 
   const isMonthly = donationType === "monthly";
 
@@ -171,10 +181,13 @@ export default function DonateClient({
   useEffect(() => {
     fetch('https://ipapi.co/json/')
       .then(res => res.json())
-      .then(data => setGeoData({
-        country: data.country_name || '',
-        city: data.city || '',
-      }))
+      .then(data => {
+        setGeoData({
+          country: data.country_name || '',
+          city: data.city || '',
+        });
+        setAddrCountry(prev => prev || data.country_name || '');
+      })
       .catch(() => null);
   }, []);
 
@@ -227,6 +240,7 @@ export default function DonateClient({
           status: "abandoned",
           country: geoData?.country || '',
           city: geoData?.city || '',
+          ...receiptFields,
         }]).select().single();
 
         if (cancelled || error || !data) {
@@ -272,6 +286,7 @@ export default function DonateClient({
         status: "abandoned",
         country: geoData?.country || '',
         city: geoData?.city || '',
+        ...receiptFields,
       }]).select().single();
 
       if (!cancelled && !error && data) {
@@ -283,11 +298,21 @@ export default function DonateClient({
     return () => { cancelled = true; };
   }, [isFormValid, donationType]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Keep receipt choice + address in sync once the donor row exists
+  useEffect(() => {
+    if (!donorId) return;
+    const timer = setTimeout(() => {
+      supabase.from("donors").update(receiptFields).eq("id", donorId);
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [donorId, wantsReceipt, street, zip, addrCity, addrCountry]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const saveDonorToSupabase = async (method: string) => {
     if (donorId) {
       const { error } = await supabase.from("donors").update({
         payment_method: method,
         status: "abandoned",
+        ...receiptFields,
       }).eq("id", donorId);
       return !error;
     }
@@ -301,6 +326,7 @@ export default function DonateClient({
       status: "abandoned",
       country: geoData?.country || '',
       city: geoData?.city || '',
+      ...receiptFields,
     }]);
     return !error;
   };
@@ -587,6 +613,40 @@ export default function DonateClient({
                       className={`border rounded-lg px-4 py-3 text-sm text-dark focus:outline-none transition-colors ${emailError ? "border-red-400 focus:border-red-400" : "border-gray-200 focus:border-primary"}`} />
                     {emailError && <p className="text-red-500 text-xs">{emailError}</p>}
                   </div>
+
+                  <label className="flex items-start gap-2 cursor-pointer mt-1">
+                    <input type="checkbox" checked={wantsReceipt}
+                      onChange={(e) => setWantsReceipt(e.target.checked)} className="mt-1" />
+                    <span className="text-sm text-dark">
+                      {locale === "ar" ? "أحتاج إيصال ضريبي رسمي (Zuwendungsbestätigung)" :
+                       locale === "de" ? "Ich benötige eine offizielle Zuwendungsbestätigung (Spendenbescheinigung)" :
+                       "I need an official tax donation receipt (Zuwendungsbestätigung)"}
+                    </span>
+                  </label>
+
+                  {wantsReceipt && (
+                    <div className="flex flex-col gap-3">
+                      <input type="text" value={street} onChange={(e) => setStreet(e.target.value)}
+                        placeholder={locale === "ar" ? "الشارع ورقم المنزل *" : locale === "de" ? "Straße und Hausnummer *" : "Street and house number *"}
+                        className="border border-gray-200 rounded-lg px-4 py-3 text-sm text-dark focus:outline-none focus:border-primary transition-colors" />
+                      <div className="flex flex-col sm:flex-row gap-3">
+                        <input type="text" value={zip} onChange={(e) => setZip(e.target.value)}
+                          placeholder={locale === "ar" ? "الرمز البريدي *" : locale === "de" ? "PLZ *" : "Postal code *"}
+                          className="sm:w-1/3 border border-gray-200 rounded-lg px-4 py-3 text-sm text-dark focus:outline-none focus:border-primary transition-colors" />
+                        <input type="text" value={addrCity} onChange={(e) => setAddrCity(e.target.value)}
+                          placeholder={locale === "ar" ? "المدينة *" : locale === "de" ? "Stadt *" : "City *"}
+                          className="flex-1 border border-gray-200 rounded-lg px-4 py-3 text-sm text-dark focus:outline-none focus:border-primary transition-colors" />
+                      </div>
+                      <input type="text" value={addrCountry} onChange={(e) => setAddrCountry(e.target.value)}
+                        placeholder={locale === "ar" ? "الدولة *" : locale === "de" ? "Land *" : "Country *"}
+                        className="border border-gray-200 rounded-lg px-4 py-3 text-sm text-dark focus:outline-none focus:border-primary transition-colors" />
+                      <p className="text-xs text-gray-500">
+                        {locale === "ar" ? "العنوان مطلوب قانونياً لإصدار الإيصال الضريبي." :
+                         locale === "de" ? "Die Anschrift ist für die Zuwendungsbestätigung gesetzlich erforderlich." :
+                         "Your address is legally required to issue the tax receipt."}
+                      </p>
+                    </div>
+                  )}
                 </div>
               </div>
 
