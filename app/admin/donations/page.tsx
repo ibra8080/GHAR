@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { CheckCircle, XCircle, Clock, Download, Search, Filter } from "lucide-react";
-import { generateInvoice } from '@/lib/generateInvoice';
+import { generateInvoice, canIssueReceipt } from '@/lib/generateInvoice';
 import { getProjects } from "@/sanity/lib/queries";
 
 const supabase = createClient(
@@ -119,6 +119,25 @@ export default function AdminDonationsPage() {
     return <span className="text-xs text-gray-400 bg-gray-50 px-2 py-1 rounded-full whitespace-nowrap">No receipt</span>;
   };
 
+  // Official receipt only when the donor asked for it AND gave an address.
+  // Otherwise the donor just gets a plain confirmation email (no PDF).
+  const buildEmailForm = (donor: Donor, lang: 'de' | 'en') => {
+    const formData = new FormData();
+    formData.append('email', donor.email);
+    formData.append('name', donor.name);
+    formData.append('lang', lang);
+    formData.append('amount', donor.amount.toString());
+    formData.append('project', donor.project || '');
+    if (canIssueReceipt(donor)) {
+      const de = generateInvoice(donor, 'de');
+      const en = generateInvoice(donor, 'en');
+      formData.append('pdf', de.doc.output('blob'), `Zuwendungsbestaetigung-${de.receiptNo}.pdf`);
+      formData.append('pdfEn', en.doc.output('blob'), `Donation-Receipt-${en.receiptNo}.pdf`);
+      formData.append('receiptNo', de.receiptNo);
+    }
+    return formData;
+  };
+
   const handleConfirmAndSend = async (lang: 'de' | 'en', sendEmail: boolean) => {
     if (!confirmPopup) return;
     setSendingInvoice(true);
@@ -141,16 +160,7 @@ export default function AdminDonationsPage() {
 
     await supabase.from("donors").update(updateData).eq("id", confirmPopup.donor.id);
     if (sendEmail) {
-      const { doc, receiptNo } = generateInvoice(confirmPopup.donor, lang);
-      const pdfBlob = doc.output('blob');
-      const formData = new FormData();
-      formData.append('pdf', pdfBlob, `GHAR-Receipt-${receiptNo}.pdf`);
-      formData.append('email', confirmPopup.donor.email);
-      formData.append('name', confirmPopup.donor.name);
-      formData.append('lang', lang);
-      formData.append('receiptNo', receiptNo);
-      formData.append('amount', confirmPopup.donor.amount.toString());
-      await fetch('/api/send-invoice', { method: 'POST', body: formData });
+      await fetch('/api/send-invoice', { method: 'POST', body: buildEmailForm(confirmPopup.donor, lang) });
     }
     setSendingInvoice(false);
     setConfirmPopup(null);
@@ -201,24 +211,22 @@ export default function AdminDonationsPage() {
   };
 
   const handleDownloadInvoice = (donor: Donor, lang: 'de' | 'en') => {
+    if (!canIssueReceipt(donor)) {
+      alert('This donor did not request an official receipt (or has no address).');
+      return;
+    }
     const { doc, receiptNo } = generateInvoice(donor, lang);
     doc.save(`GHAR-Receipt-${receiptNo}.pdf`);
   };
 
   const handleEmailInvoice = async (donor: Donor, lang: 'de' | 'en') => {
-    const { doc, receiptNo } = generateInvoice(donor, lang);
-    const pdfBlob = doc.output('blob');
-    const formData = new FormData();
-    formData.append('pdf', pdfBlob, `GHAR-Receipt-${receiptNo}.pdf`);
-    formData.append('email', donor.email);
-    formData.append('name', donor.name);
-    formData.append('lang', lang);
-    formData.append('receiptNo', receiptNo);
-    formData.append('amount', donor.amount.toString());
-
-    const res = await fetch('/api/send-invoice', { method: 'POST', body: formData });
+    if (!canIssueReceipt(donor)) {
+      alert('This donor did not request an official receipt (or has no address).');
+      return;
+    }
+    const res = await fetch('/api/send-invoice', { method: 'POST', body: buildEmailForm(donor, lang) });
     if (res.ok) {
-      alert(`✅ Invoice sent to ${donor.email}`);
+      alert(`✅ Receipt sent to ${donor.email}`);
     } else {
       alert('❌ Failed to send email');
     }
@@ -381,12 +389,17 @@ export default function AdminDonationsPage() {
               <p className="text-gray-400 text-sm mb-2">
                 Marking <strong>{confirmPopup.donor.name}</strong> as completed.
               </p>
-              <p className="text-gray-400 text-sm mb-6">Send a donation receipt by email?</p>
+              <div className="mb-4">{receiptBadge(confirmPopup.donor)}</div>
+              <p className="text-gray-400 text-sm mb-6">
+                {canIssueReceipt(confirmPopup.donor)
+                  ? "Donor requested an official receipt. It will be emailed with the confirmation."
+                  : "Donor did not request an official receipt. Only a confirmation email (no PDF) will be sent."}
+              </p>
               {sendingInvoice ? (
                 <div className="text-center text-gray-400 text-sm py-4">Sending...</div>
               ) : (
                 <>
-                  <p className="text-xs text-gray-400 mb-3 text-center">Select language for receipt:</p>
+                  <p className="text-xs text-gray-400 mb-3 text-center">Select email language:</p>
                   <div className="flex flex-col gap-3 mb-4">
                     {[
                       { lang: 'de' as const, label: '🇩🇪 Deutsch (Standard)' },
@@ -397,7 +410,7 @@ export default function AdminDonationsPage() {
                         onClick={() => handleConfirmAndSend(lang, true)}
                         className="flex items-center justify-center gap-2 bg-primary hover:bg-secondary text-white py-2.5 rounded-lg text-sm font-medium transition-colors"
                       >
-                        📧 {label}
+                        📧 {label}{canIssueReceipt(confirmPopup.donor) ? ' + receipt' : ''}
                       </button>
                     ))}
                   </div>
@@ -405,7 +418,7 @@ export default function AdminDonationsPage() {
                     onClick={() => handleConfirmAndSend('de', false)}
                     className="w-full text-gray-400 hover:text-dark text-sm transition-colors border border-gray-200 rounded-lg py-2"
                   >
-                    Complete without sending receipt
+                    Complete without sending any email
                   </button>
                   <button
                     onClick={() => setConfirmPopup(null)}
@@ -518,6 +531,7 @@ export default function AdminDonationsPage() {
               <p className="text-gray-400 text-sm mb-6">
                 Select language for <strong>{invoicePopup.name}</strong>
               </p>
+              <div className="mb-4 -mt-3">{receiptBadge(invoicePopup)}</div>
               <div className="flex flex-col gap-3 mb-6">
                 {[
                   { lang: 'de' as const, label: '🇩🇪 Deutsch' },
