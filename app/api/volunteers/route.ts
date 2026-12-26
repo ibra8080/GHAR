@@ -2,6 +2,7 @@ import { Resend } from "resend";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { escapeHtml } from "@/lib/escapeHtml";
 import { isEmail, text } from "@/lib/formInput";
+import { isNewCvPath } from "@/lib/volunteerCv";
 import { NextResponse } from "next/server";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
@@ -69,8 +70,7 @@ async function sendConfirmation(name: string, email: string) {
 export async function POST(request: Request) {
   try {
     const input = await request.json();
-    const cvPrefix = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/volunteer-cvs/`;
-    const cvUrl = text(input.cv_url, 1000);
+    const cvPath = text(input.cv_path, 100);
     const linkedin = text(input.linkedin_url, 500);
     const row = {
       name: text(input.name, 200),
@@ -82,7 +82,7 @@ export async function POST(request: Request) {
       message: text(input.message, 5000),
       // Links are opened from the admin panel, so accept only the expected kinds.
       linkedin_url: /^[a-z][a-z0-9+.-]*:/i.test(linkedin) && !/^https?:\/\//i.test(linkedin) ? "" : linkedin,
-      cv_url: cvUrl.startsWith(cvPrefix) ? cvUrl : "",
+      cv_url: isNewCvPath(cvPath) ? cvPath : "",
       status: "pending",
     };
     if (!row.name || !isEmail(row.email) || !row.country || !row.specialty || !row.availability) {
