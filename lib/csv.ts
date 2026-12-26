@@ -1,3 +1,6 @@
+// German format: cells are separated by ; and decimals use a comma. Excel with German settings
+// would otherwise put everything into one column, or read 2.5 as a date.
+
 type Cell = string | number | null | undefined;
 
 // Names and other fields come from public forms. A cell that starts with = + - @ would run as a
@@ -6,7 +9,7 @@ type Cell = string | number | null | undefined;
 const FORMULA_START = /(^|[,;\t])([\s"]*)(?=[=+\-@\uFF1D\uFF0B\uFF0D\uFF20])/g;
 
 const toCell = (value: Cell) => {
-  if (typeof value === "number") return String(value);
+  if (typeof value === "number") return String(value).replace(".", ",");
   const safe = (value ?? "")
     .replace(/[\r\n]+/g, " ")
     .replace(FORMULA_START, "$1$2'")
@@ -14,7 +17,7 @@ const toCell = (value: Cell) => {
   return `"${safe}"`;
 };
 
-export const toCsv = (rows: Cell[][]) => rows.map((row) => row.map(toCell).join(",")).join("\r\n");
+export const toCsv = (rows: Cell[][]) => rows.map((row) => row.map(toCell).join(";")).join("\r\n");
 
 export function downloadCsv(filename: string, rows: Cell[][]) {
   // The leading BOM tells Excel that the file is UTF-8, so Arabic and German letters stay readable.
