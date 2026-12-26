@@ -9,7 +9,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export async function POST(req: NextRequest) {
   try {
     const input = await req.json();
-    const amount = Number(input.amount);
+    const amount = Math.round(Number(input.amount) * 100) / 100;
     const wantsReceipt = input.wants_receipt === true;
     const row = {
       name: text(input.name, 200),

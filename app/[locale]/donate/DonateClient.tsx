@@ -5,7 +5,8 @@ import { Heart, RefreshCw, Shield, Globe, Building2, CreditCard, CheckCircle } f
 import { useTranslations, useLocale } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import QRCode from "qrcode";
-import { PayPalScriptProvider, PayPalButtons } from "@paypal/react-paypal-js";
+import { PayPalScriptProvider } from "@paypal/react-paypal-js";
+import { PayPalMonthly, PayPalOnce } from "./PayPalPayments";
 import { loadStripe } from "@stripe/stripe-js";
 import { Elements, PaymentElement, useStripe, useElements } from "@stripe/react-stripe-js";
 
@@ -138,7 +139,8 @@ export default function DonateClient({
   const t = useTranslations("donate");
   const locale = useLocale();
 
-  const finalAmount = customAmount ? parseFloat(customAmount) : selectedAmount;
+  // Whole cents, so that our record and the PayPal payment always hold the same amount
+  const finalAmount = customAmount ? Math.round(parseFloat(customAmount) * 100) / 100 : selectedAmount;
   const fullName = `${firstName} ${lastName}`.trim();
 
   const validateEmail = (val: string) => {
@@ -296,14 +298,27 @@ export default function DonateClient({
     return !!id;
   };
 
-  const handlePayPalOnce = async () => {
+  // Saves the donation right before the payment and returns its id, which PayPal sends back once it is paid
+  const savePayPalDonation = async () => {
+    const id = await saveDonation("paypal");
+    if (id) setDonorId(id);
+    return id;
+  };
+
+  // Plain PayPal page, for in-app browsers and when the PayPal buttons cannot load
+  const handlePayPalRedirect = async () => {
     if (!isFormValid) return;
     setStatus("loading");
-    const saved = await saveDonorToSupabase("paypal");
-    if (!saved) { setStatus("error"); return; }
+    const id = await savePayPalDonation();
+    if (!id) { setStatus("error"); return; }
     setStatus("success_paypal");
-    const paypalUrl = `https://www.paypal.com/donate?business=${paypalEmail}&amount=${finalAmount}&currency_code=EUR`;
-    window.location.href = paypalUrl;
+    const params = new URLSearchParams({
+      business: paypalEmail,
+      amount: String(finalAmount),
+      currency_code: "EUR",
+      custom: id,
+    });
+    window.location.href = `https://www.paypal.com/donate?${params}`;
   };
 
   const handleBankTransfer = async () => {
@@ -682,15 +697,10 @@ export default function DonateClient({
                   /* Monthly — PayPal Subscription */
                   <div>
                     {isFormValid && hasMonthlyPlan ? (
-                      <PayPalButtons
-                        style={{ layout: "vertical", color: "blue", shape: "rect" }}
-                        createSubscription={(_data, actions) => {
-                          return actions.subscription.create({ plan_id: monthlyPlanId! });
-                        }}
-                        onApprove={async () => {
-                          await saveDonorToSupabase("paypal");
-                          setStatus("success_subscription");
-                        }}
+                      <PayPalMonthly
+                        planId={monthlyPlanId!}
+                        saveDonation={savePayPalDonation}
+                        onPaid={() => setStatus("success_subscription")}
                         onError={() => setStatus("error")}
                       />
                     ) : isFormValid && !hasMonthlyPlan ? (
@@ -718,15 +728,10 @@ export default function DonateClient({
                 donationType === "monthly" && (
                   <div>
                     {isFormValid && hasMonthlyPlan ? (
-                      <PayPalButtons
-                        style={{ layout: "vertical", color: "blue", shape: "rect" }}
-                        createSubscription={(_data, actions) => {
-                          return actions.subscription.create({ plan_id: monthlyPlanId! });
-                        }}
-                        onApprove={async () => {
-                          await saveDonorToSupabase("paypal");
-                          setStatus("success_subscription");
-                        }}
+                      <PayPalMonthly
+                        planId={monthlyPlanId!}
+                        saveDonation={savePayPalDonation}
+                        onPaid={() => setStatus("success_subscription")}
                         onError={() => setStatus("error")}
                       />
                     ) : isFormValid && !hasMonthlyPlan ? (
@@ -775,26 +780,50 @@ export default function DonateClient({
                       </div>
                     </div>
                   )}
-                  <button
-                    onClick={handlePayPalOnce}
-                    disabled={status === "loading" || !isFormValid}
-                    className="w-full bg-[#0070BA] hover:bg-[#005EA6] text-white py-4 rounded-xl font-bold text-lg transition-colors flex items-center justify-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    {status === "loading" ? (
-                      <RefreshCw size={20} className="animate-spin" />
-                    ) : (
-                      <>
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="white">
-                          <path d="M7.076 21.337H2.47a.641.641 0 0 1-.633-.74L4.944 2.72a.641.641 0 0 1 .633-.537h7.66c2.589 0 4.377.592 5.314 1.76.434.548.712 1.12.825 1.699.118.61.098 1.32-.064 2.11l-.007.038v.52l.233.132c.196.108.376.234.537.374.292.252.509.567.641.933.136.38.18.826.135 1.323-.055.611-.229 1.163-.514 1.638-.258.434-.594.8-.998 1.084-.388.274-.843.48-1.353.613-.493.13-1.053.196-1.664.196h-.396c-.283 0-.557.102-.773.286a1.154 1.154 0 0 0-.39.726l-.03.159-.476 3.02-.022.11a.641.641 0 0 1-.632.537H7.076z" />
-                        </svg>
-                        {t("donatePayPal")}
-                      </>
-                    )}
-                  </button>
-                  {status === "success_paypal" && (
-                    <p className="text-secondary text-sm text-center mt-3">{t("successMessage")}</p>
+                  {isFormValid ? (
+                    <PayPalOnce
+                      amount={finalAmount!}
+                      preferRedirect={isInAppBrowser()}
+                      saveDonation={savePayPalDonation}
+                      onPaid={() => setStatus("success_stripe")}
+                      onError={() => setStatus("error")}
+                      redirectButton={
+                        <>
+                        <button
+                          onClick={handlePayPalRedirect}
+                          disabled={status === "loading" || !isFormValid}
+                          className="w-full bg-[#0070BA] hover:bg-[#005EA6] text-white py-4 rounded-xl font-bold text-lg transition-colors flex items-center justify-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          {status === "loading" ? (
+                            <RefreshCw size={20} className="animate-spin" />
+                          ) : (
+                            <>
+                              <svg width="20" height="20" viewBox="0 0 24 24" fill="white">
+                                <path d="M7.076 21.337H2.47a.641.641 0 0 1-.633-.74L4.944 2.72a.641.641 0 0 1 .633-.537h7.66c2.589 0 4.377.592 5.314 1.76.434.548.712 1.12.825 1.699.118.61.098 1.32-.064 2.11l-.007.038v.52l.233.132c.196.108.376.234.537.374.292.252.509.567.641.933.136.38.18.826.135 1.323-.055.611-.229 1.163-.514 1.638-.258.434-.594.8-.998 1.084-.388.274-.843.48-1.353.613-.493.13-1.053.196-1.664.196h-.396c-.283 0-.557.102-.773.286a1.154 1.154 0 0 0-.39.726l-.03.159-.476 3.02-.022.11a.641.641 0 0 1-.632.537H7.076z" />
+                              </svg>
+                              {t("donatePayPal")}
+                            </>
+                          )}
+                        </button>
+                        {status === "success_paypal" && (
+                          <p className="text-secondary text-sm text-center mt-3">{t("successMessage")}</p>
+                        )}
+                        <p className="text-center text-gray-400 text-xs mt-2">{t("redirectMessage")}</p>
+                        </>
+                      }
+                    />
+                  ) : (
+                    <div className="border-2 border-dashed border-gray-200 rounded-xl p-6 text-center">
+                      <CreditCard size={32} className="text-gray-300 mx-auto mb-2" />
+                      <p className="text-gray-400 text-sm">
+                        {locale === "ar"
+                          ? "أكمل بياناتك أعلاه لتظهر خيارات الدفع"
+                          : locale === "de"
+                          ? "Füllen Sie Ihre Daten aus, um die Zahlungsoptionen anzuzeigen"
+                          : "Complete your details above to see payment options"}
+                      </p>
+                    </div>
                   )}
-                  <p className="text-center text-gray-400 text-xs mt-2">{t("redirectMessage")}</p>
 
                   <OrDivider locale={locale} />
                 </>

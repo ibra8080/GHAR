@@ -98,7 +98,7 @@
     "summaryType": "Art:",
     "summaryProject": "Projekt:",
     "successMessage": "✅ Ihre Daten wurden gespeichert. Weiterleitung zu PayPal...",
-    "errorMessage": "Wir nehmen derzeit keine Online-Spenden an. Bitte nutzen Sie die Banküberweisung oder kontaktieren Sie uns unter info@ghar.de",
+    "errorMessage": "Die Zahlung wurde nicht abgeschlossen. Bitte versuchen Sie es erneut, nutzen Sie die Banküberweisung oder kontaktieren Sie uns unter info@ghar-ngo.com",
     "processing": "Wird verarbeitet...",
     "donatePayPal": "Mit PayPal spenden",
     "redirectMessage": "Sie werden zu PayPal weitergeleitet, um Ihre Spende sicher abzuschließen",
