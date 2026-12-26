@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { supabase, adminPost } from "@/lib/adminClient";
+import { downloadCsv } from "@/lib/csv";
 import AdminGate from "../AdminGate";
 import { CheckCircle, XCircle, Clock, Download, Search, Filter } from "lucide-react";
 import { generateInvoice, canIssueReceipt } from '@/lib/generateInvoice';
@@ -220,13 +221,7 @@ function DonationsDashboard() {
       d.name, d.email, d.amount, d.donation_type, d.country || '',
       d.project, d.payment_method, d.status, new Date(d.created_at).toLocaleDateString()
     ]);
-    const csv = [headers, ...rows].map(r => r.join(",")).join("\n");
-    const blob = new Blob([csv], { type: "text/csv" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "ghar-donations.csv";
-    a.click();
+    downloadCsv("ghar-donations.csv", [headers, ...rows]);
   };
 
   const statusBadge = (status: string) => {

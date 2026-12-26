@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { supabase, adminPost } from "@/lib/adminClient";
+import { downloadCsv } from "@/lib/csv";
 import AdminGate from "../AdminGate";
 import { CheckCircle, XCircle, Clock, Download, Search, Filter, ExternalLink, FileText } from "lucide-react";
 
@@ -146,13 +147,7 @@ function VolunteersDashboard() {
       v.availability, v.linkedin_url || '', v.status,
       new Date(v.created_at).toLocaleDateString()
     ]);
-    const csv = [headers, ...rows].map(r => r.join(",")).join("\n");
-    const blob = new Blob([csv], { type: "text/csv" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "ghar-volunteers.csv";
-    a.click();
+    downloadCsv("ghar-volunteers.csv", [headers, ...rows]);
   };
 
   const statusBadge = (status: string) => {
