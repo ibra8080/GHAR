@@ -3,6 +3,7 @@ import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
 import { escapeHtml } from "@/lib/escapeHtml";
+import { cancelStaleDonations } from "@/lib/cancelStaleDonations";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
@@ -155,6 +156,15 @@ export async function GET(req: Request) {
     const supabase = getSupabaseAdmin();
     const now = new Date();
 
+    // A problem here must not stop the reminders below.
+    let cancelled: number | null = null;
+    try {
+      cancelled = await cancelStaleDonations(supabase, now);
+      console.log("Unconfirmed donations cancelled after 30 days:", cancelled);
+    } catch (cancelError) {
+      console.error("Cancelling old donations failed:", cancelError);
+    }
+
     for (const interval of REMINDER_INTERVALS) {
       const fromTime = new Date(now.getTime() - interval.hours * 60 * 60 * 1000);
       const toTime = new Date(now.getTime() - (interval.hours - 24) * 60 * 60 * 1000);
@@ -197,7 +207,7 @@ const { data: donors } = await query;
       }
     }
 
-    return NextResponse.json({ status: "ok", timestamp: new Date().toISOString() });
+    return NextResponse.json({ status: "ok", cancelled, timestamp: new Date().toISOString() });
   } catch (_error) {
     return NextResponse.json({ status: "error" }, { status: 500 });
   }
