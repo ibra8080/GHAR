@@ -78,19 +78,13 @@ export default function VolunteerClient({ jobs }: { jobs: Job[] }) {
       }
     }
 
-    const { error } = await supabase.from("volunteers").insert([{
-      ...form,
-      cv_url,
-      status: "pending",
-    }]);
-
-    if (error) { setStatus("error"); return; }
-
-    await fetch("/api/send-volunteer-confirmation", {
+    const res = await fetch("/api/volunteers", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: form.name, email: form.email }),
-    });
+      body: JSON.stringify({ ...form, cv_url }),
+    }).catch(() => null);
+
+    if (!res?.ok) { setStatus("error"); return; }
 
     setStatus("success");
     setForm({ name: "", phone: "", email: "", country: "", specialty: "", availability: "", message: "", linkedin_url: "" });
