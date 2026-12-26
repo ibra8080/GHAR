@@ -1,11 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
-import { createClient } from "@supabase/supabase-js";
-
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-);
+import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
+import { sendDonationEmail } from "@/lib/sendDonationEmail";
 
 export async function POST(req: NextRequest) {
   const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
@@ -27,6 +23,7 @@ export async function POST(req: NextRequest) {
     const donorId = object.metadata?.donorId;
 
     if (donorId) {
+      const supabase = getSupabaseAdmin();
       // جلب بيانات المتبرع
       const { data: donor } = await supabase
         .from("donors")
@@ -43,11 +40,7 @@ export async function POST(req: NextRequest) {
       // إرسال الفاتورة تلقائياً
       if (donor) {
         try {
-          const { buildDonationEmailForm } = await import('@/lib/buildDonationEmail');
-          await fetch(`${process.env.NEXT_PUBLIC_APP_URL}/api/send-invoice`, {
-            method: 'POST',
-            body: buildDonationEmailForm(donor, 'de'),
-          });
+          await sendDonationEmail(donor, 'de');
         } catch (_error) {
           console.error('Failed to send invoice:', _error);
         }

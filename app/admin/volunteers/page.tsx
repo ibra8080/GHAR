@@ -1,15 +1,9 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { createClient } from "@supabase/supabase-js";
+import { supabase, adminPost } from "@/lib/adminClient";
+import AdminGate from "../AdminGate";
 import { CheckCircle, XCircle, Clock, Download, Search, Filter, ExternalLink, FileText } from "lucide-react";
-
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-);
-
-const ADMIN_PASSWORD = process.env.NEXT_PUBLIC_ADMIN_PASSWORD || "ghar2026admin";
 
 type Volunteer = {
   id: string;
@@ -30,9 +24,14 @@ type Volunteer = {
 };
 
 export default function AdminVolunteersPage() {
-  const [authenticated, setAuthenticated] = useState(false);
-  const [password, setPassword] = useState("");
-  const [passwordError, setPasswordError] = useState(false);
+  return (
+    <AdminGate>
+      <VolunteersDashboard />
+    </AdminGate>
+  );
+}
+
+function VolunteersDashboard() {
   const [volunteers, setVolunteers] = useState<Volunteer[]>([]);
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState("");
@@ -47,15 +46,6 @@ export default function AdminVolunteersPage() {
   const [interviewLink, setInterviewLink] = useState("");
   const [sending, setSending] = useState(false);
 
-  const handleLogin = () => {
-    if (password === ADMIN_PASSWORD) {
-      setAuthenticated(true);
-      setPasswordError(false);
-    } else {
-      setPasswordError(true);
-    }
-  };
-
   const fetchVolunteers = async () => {
     setLoading(true);
     const { data } = await supabase
@@ -67,8 +57,8 @@ export default function AdminVolunteersPage() {
   };
 
   useEffect(() => {
-    if (authenticated) fetchVolunteers(); // eslint-disable-line react-hooks/set-state-in-effect
-  }, [authenticated]);
+    fetchVolunteers(); // eslint-disable-line react-hooks/set-state-in-effect
+  }, []);
 
   const handleInvite = async () => {
     if (!invitePopup || !interviewerName || !interviewLink) return;
@@ -78,16 +68,12 @@ export default function AdminVolunteersPage() {
       interviewer_name: interviewerName,
       interview_link: interviewLink,
     }).eq("id", invitePopup.id);
-    await fetch("/api/send-volunteer-approval", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+    await adminPost("/api/send-volunteer-approval", {
         name: invitePopup.name,
         email: invitePopup.email,
         calendlyLink: interviewLink,
         interviewer: interviewerName,
-      }),
-    });
+      });
     setSending(false);
     setInvitePopup(null);
     setInterviewerName("");
@@ -98,16 +84,12 @@ export default function AdminVolunteersPage() {
   const handleResendInvite = async () => {
     if (!resendPopup) return;
     setSending(true);
-    await fetch("/api/send-volunteer-approval", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+    await adminPost("/api/send-volunteer-approval", {
         name: resendPopup.name,
         email: resendPopup.email,
         calendlyLink: resendPopup.interview_link,
         interviewer: resendPopup.interviewer_name,
-      }),
-    });
+      });
     setSending(false);
     setResendPopup(null);
     fetchVolunteers();
@@ -117,14 +99,10 @@ export default function AdminVolunteersPage() {
     if (!acceptPopup) return;
     setSending(true);
     await supabase.from("volunteers").update({ status: "accepted" }).eq("id", acceptPopup.id);
-    await fetch("/api/send-volunteer-acceptance", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+    await adminPost("/api/send-volunteer-acceptance", {
         name: acceptPopup.name,
         email: acceptPopup.email,
-      }),
-    });
+      });
     setSending(false);
     setAcceptPopup(null);
     fetchVolunteers();
@@ -135,11 +113,7 @@ export default function AdminVolunteersPage() {
     setSending(true);
     await supabase.from("volunteers").update({ status: "rejected" }).eq("id", rejectPopup.id);
     if (sendEmail) {
-      await fetch("/api/send-volunteer-rejection", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: rejectPopup.name, email: rejectPopup.email }),
-      });
+      await adminPost("/api/send-volunteer-rejection", { name: rejectPopup.name, email: rejectPopup.email });
     }
     setSending(false);
     setRejectPopup(null);
@@ -187,28 +161,6 @@ export default function AdminVolunteersPage() {
     if (status === "invited") return <span className="flex items-center gap-1 text-xs text-blue-600 bg-blue-50 px-2 py-1 rounded-full"><Clock size={12} />Invited</span>;
     return <span className="flex items-center gap-1 text-xs text-yellow-600 bg-yellow-50 px-2 py-1 rounded-full"><Clock size={12} />Pending</span>;
   };
-
-  if (!authenticated) {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-10 w-full max-w-sm">
-          <h1 className="text-2xl font-bold text-dark mb-2 text-center">Admin Access</h1>
-          <p className="text-gray-400 text-sm text-center mb-8">GHAR Organization — Admin Panel</p>
-          <div className="flex flex-col gap-4">
-            <input type="password" placeholder="Enter admin password" value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && handleLogin()}
-              className="border border-gray-200 rounded-lg px-4 py-3 text-sm focus:outline-none focus:border-primary transition-colors" />
-            {passwordError && <p className="text-red-500 text-xs text-center">Incorrect password</p>}
-            <button onClick={handleLogin}
-              className="bg-primary hover:bg-secondary text-white py-3 rounded-lg font-semibold text-sm transition-colors">
-              Login
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="min-h-screen bg-gray-50 p-6">

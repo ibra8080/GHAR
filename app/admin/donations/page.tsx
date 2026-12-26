@@ -1,17 +1,11 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { createClient } from "@supabase/supabase-js";
+import { supabase, adminPost } from "@/lib/adminClient";
+import AdminGate from "../AdminGate";
 import { CheckCircle, XCircle, Clock, Download, Search, Filter } from "lucide-react";
 import { generateInvoice, canIssueReceipt } from '@/lib/generateInvoice';
 import { getProjects } from "@/sanity/lib/queries";
-
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-);
-
-const ADMIN_PASSWORD = process.env.NEXT_PUBLIC_ADMIN_PASSWORD || "ghar2026admin";
 
 type Donor = {
   id: string;
@@ -33,9 +27,14 @@ type Donor = {
 };
 
 export default function AdminDonationsPage() {
-  const [authenticated, setAuthenticated] = useState(false);
-  const [password, setPassword] = useState("");
-  const [passwordError, setPasswordError] = useState(false);
+  return (
+    <AdminGate>
+      <DonationsDashboard />
+    </AdminGate>
+  );
+}
+
+function DonationsDashboard() {
   const [donors, setDonors] = useState<Donor[]>([]);
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState("");
@@ -56,15 +55,6 @@ export default function AdminDonationsPage() {
   type Project = { id: string; title: string };
   const [projects, setProjects] = useState<Project[]>([]);
 
-  const handleLogin = () => {
-    if (password === ADMIN_PASSWORD) {
-      setAuthenticated(true);
-      setPasswordError(false);
-    } else {
-      setPasswordError(true);
-    }
-  };
-
   const fetchDonors = async () => {
     setLoading(true);
     const { data } = await supabase
@@ -76,11 +66,9 @@ export default function AdminDonationsPage() {
   };
 
   useEffect(() => {
-    if (authenticated) {
-      fetchDonors(); // eslint-disable-line react-hooks/set-state-in-effect
-      getProjects().then((data) => setProjects(data));
-    }
-  }, [authenticated]);
+    fetchDonors(); // eslint-disable-line react-hooks/set-state-in-effect
+    getProjects().then((data) => setProjects(data));
+  }, []);
 
   const updateStatus = async (id: string, newStatus: string, donor: Donor) => {
     if (newStatus === "completed" && (donor.payment_method !== "paypal" || donor.donation_type === "once")) {
@@ -119,25 +107,6 @@ export default function AdminDonationsPage() {
     return <span className="text-xs text-gray-400 bg-gray-50 px-2 py-1 rounded-full whitespace-nowrap">No receipt</span>;
   };
 
-  // Official receipt only when the donor asked for it AND gave an address.
-  // Otherwise the donor just gets a plain confirmation email (no PDF).
-  const buildEmailForm = (donor: Donor, lang: 'de' | 'en') => {
-    const formData = new FormData();
-    formData.append('email', donor.email);
-    formData.append('name', donor.name);
-    formData.append('lang', lang);
-    formData.append('amount', donor.amount.toString());
-    formData.append('project', donor.project || '');
-    if (canIssueReceipt(donor)) {
-      const de = generateInvoice(donor, 'de');
-      const en = generateInvoice(donor, 'en');
-      formData.append('pdf', de.doc.output('blob'), `Zuwendungsbestaetigung-${de.receiptNo}.pdf`);
-      formData.append('pdfEn', en.doc.output('blob'), `Donation-Receipt-${en.receiptNo}.pdf`);
-      formData.append('receiptNo', de.receiptNo);
-    }
-    return formData;
-  };
-
   const handleConfirmAndSend = async (lang: 'de' | 'en', sendEmail: boolean) => {
     if (!confirmPopup) return;
     setSendingInvoice(true);
@@ -160,7 +129,7 @@ export default function AdminDonationsPage() {
 
     await supabase.from("donors").update(updateData).eq("id", confirmPopup.donor.id);
     if (sendEmail) {
-      await fetch('/api/send-invoice', { method: 'POST', body: buildEmailForm(confirmPopup.donor, lang) });
+      await adminPost('/api/send-invoice', { donorId: confirmPopup.donor.id, lang });
     }
     setSendingInvoice(false);
     setConfirmPopup(null);
@@ -196,14 +165,10 @@ export default function AdminDonationsPage() {
       .update({ recurring_active: false, recurring_stopped_at: new Date().toISOString() })
       .eq("id", masterId);
 
-    await fetch("/api/send-recurring-stopped", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+    await adminPost("/api/send-recurring-stopped", {
         name: stopRecurringPopup.name,
         email: stopRecurringPopup.email,
-      }),
-    });
+      });
 
     setStoppingRecurring(false);
     setStopRecurringPopup(null);
@@ -224,7 +189,7 @@ export default function AdminDonationsPage() {
       alert('This donor did not request an official receipt (or has no address).');
       return;
     }
-    const res = await fetch('/api/send-invoice', { method: 'POST', body: buildEmailForm(donor, lang) });
+    const res = await adminPost('/api/send-invoice', { donorId: donor.id, lang });
     if (res.ok) {
       alert(`✅ Receipt sent to ${donor.email}`);
     } else {
@@ -273,32 +238,6 @@ export default function AdminDonationsPage() {
     if (status === "recurring_due") return <span className="flex items-center gap-1 text-xs text-purple-600 bg-purple-50 px-2 py-1 rounded-full"><Clock size={12} />Recurring Due</span>;
     return <span className="flex items-center gap-1 text-xs text-yellow-600 bg-yellow-50 px-2 py-1 rounded-full"><Clock size={12} />Pending</span>;
   };
-
-  if (!authenticated) {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-10 w-full max-w-sm">
-          <h1 className="text-2xl font-bold text-dark mb-2 text-center">Admin Access</h1>
-          <p className="text-gray-400 text-sm text-center mb-8">GHAR Organization — Admin Panel</p>
-          <div className="flex flex-col gap-4">
-            <input
-              type="password"
-              placeholder="Enter admin password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && handleLogin()}
-              className="border border-gray-200 rounded-lg px-4 py-3 text-sm focus:outline-none focus:border-primary transition-colors"
-            />
-            {passwordError && <p className="text-red-500 text-xs text-center">Incorrect password</p>}
-            <button onClick={handleLogin}
-              className="bg-primary hover:bg-secondary text-white py-3 rounded-lg font-semibold text-sm transition-colors">
-              Login
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="min-h-screen bg-gray-50 p-6">
