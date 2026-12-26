@@ -1,10 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Resend } from "resend";
+import { requireAdmin } from "@/lib/apiAuth";
+import { escapeHtml } from "@/lib/escapeHtml";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
 export async function POST(req: NextRequest) {
   try {
+    const denied = await requireAdmin(req);
+    if (denied) return denied;
+
     const { name, email } = await req.json();
 
     await resend.emails.send({
@@ -18,7 +23,7 @@ export async function POST(req: NextRequest) {
             <h1 style="color: white; margin: 0; font-size: 24px;">GHAR Organization</h1>
           </div>
           <div style="padding: 32px; background: #ffffff;">
-            <h2 style="color: #2A2A2A;">Dear ${name},</h2>
+            <h2 style="color: #2A2A2A;">Dear ${escapeHtml(name)},</h2>
             <p style="color: #555; line-height: 1.6;">
               We noticed that your monthly donation has not gone through, so we have paused it for now.
             </p>

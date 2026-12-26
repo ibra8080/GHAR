@@ -1,11 +1,8 @@
-import { createClient } from "@supabase/supabase-js";
+import { requireCron } from "@/lib/apiAuth";
+import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
-
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-);
+import { escapeHtml } from "@/lib/escapeHtml";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
@@ -36,10 +33,10 @@ function getEmailContent(donor: {
             <h1 style="color: white; margin: 0; font-size: 24px;">GHAR Organization</h1>
           </div>
           <div style="padding: 32px; background: #ffffff;">
-            <h2 style="color: #2A2A2A;">Dear ${donor.name},</h2>
+            <h2 style="color: #2A2A2A;">Dear ${escapeHtml(donor.name)},</h2>
             <p style="color: #555; line-height: 1.6;">
               We noticed you started a donation of <strong>€${donor.amount}</strong> 
-              for <strong>${projectLabel}</strong>, but it wasn't completed.
+              for <strong>${escapeHtml(projectLabel)}</strong>, but it wasn't completed.
             </p>
             <p style="color: #555; line-height: 1.6;">
               Your support makes a real difference. Families in Sudan and Yemen are 
@@ -76,9 +73,9 @@ function getEmailContent(donor: {
             <h1 style="color: white; margin: 0; font-size: 24px;">GHAR Organization</h1>
           </div>
           <div style="padding: 32px; background: #ffffff;">
-            <h2 style="color: #2A2A2A;">Dear ${donor.name},</h2>
+            <h2 style="color: #2A2A2A;">Dear ${escapeHtml(donor.name)},</h2>
             <p style="color: #555; line-height: 1.6;">
-              Your donation of <strong>€${donor.amount}</strong> to <strong>${projectLabel}</strong> 
+              Your donation of <strong>€${donor.amount}</strong> to <strong>${escapeHtml(projectLabel)}</strong> 
               is still waiting to be completed.
             </p>
             <p style="color: #555; line-height: 1.6;">
@@ -119,10 +116,10 @@ function getEmailContent(donor: {
           <h1 style="color: white; margin: 0; font-size: 24px;">GHAR Organization</h1>
         </div>
         <div style="padding: 32px; background: #ffffff;">
-          <h2 style="color: #2A2A2A;">Dear ${donor.name},</h2>
+          <h2 style="color: #2A2A2A;">Dear ${escapeHtml(donor.name)},</h2>
           <p style="color: #555; line-height: 1.6;">
             This is our final reminder about your donation of <strong>€${donor.amount}</strong> 
-            to <strong>${projectLabel}</strong>.
+            to <strong>${escapeHtml(projectLabel)}</strong>.
           </p>
           <p style="color: #555; line-height: 1.6;">
             We understand that life gets busy. If you still wish to help, 
@@ -150,8 +147,12 @@ function getEmailContent(donor: {
   };
 }
 
-export async function GET() {
+export async function GET(req: Request) {
+  const denied = requireCron(req);
+  if (denied) return denied;
+
   try {
+    const supabase = getSupabaseAdmin();
     const now = new Date();
 
     for (const interval of REMINDER_INTERVALS) {

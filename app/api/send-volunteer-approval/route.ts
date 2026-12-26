@@ -1,11 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Resend } from "resend";
+import { requireAdmin } from "@/lib/apiAuth";
+import { escapeHtml } from "@/lib/escapeHtml";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
 export async function POST(req: NextRequest) {
   try {
-    const { name, email, calendlyLink, interviewer } = await req.json();
+    const denied = await requireAdmin(req);
+    if (denied) return denied;
+
+    const { name, email, calendlyLink: rawLink, interviewer } = await req.json();
+    // Links pasted without a scheme ("calendly.com/...") get https://
+    const link = String(rawLink ?? "").trim();
+    const calendlyLink = /^https?:\/\//i.test(link) ? link : `https://${link}`;
 
     await resend.emails.send({
       from: "GHAR Organization <info@ghar-ngo.com>",
@@ -18,15 +26,15 @@ export async function POST(req: NextRequest) {
             <h1 style="color: white; margin: 0; font-size: 24px;">GHAR Organization</h1>
           </div>
           <div style="padding: 32px; background: #ffffff;">
-            <h2 style="color: #2A2A2A;">Dear ${name},</h2>
+            <h2 style="color: #2A2A2A;">Dear ${escapeHtml(name)},</h2>
             <p style="color: #555; line-height: 1.6;">
               We are pleased to inform you that your volunteer application has been reviewed, and we would love to move forward with you.
             </p>
             <p style="color: #555; line-height: 1.6;">
-              Please schedule an interview with <strong>${interviewer}</strong> at your convenience using the link below:
+              Please schedule an interview with <strong>${escapeHtml(interviewer)}</strong> at your convenience using the link below:
             </p>
             <div style="text-align: center; margin: 32px 0;">
-              <a href="${calendlyLink}"
+              <a href="${escapeHtml(calendlyLink)}"
                 style="background: #1A6FA0; color: white; padding: 14px 32px;
                 border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 16px;">
                 Schedule My Interview

@@ -1,13 +1,13 @@
-import { createClient } from "@supabase/supabase-js";
+import { requireCron } from "@/lib/apiAuth";
+import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { NextResponse } from "next/server";
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-);
+export async function GET(req: Request) {
+  const denied = requireCron(req);
+  if (denied) return denied;
 
-export async function GET() {
   try {
+    const supabase = getSupabaseAdmin();
     await supabase.from("contact_messages").select("id").limit(1);
     return NextResponse.json({ status: "ok", timestamp: new Date().toISOString() });
   } catch {

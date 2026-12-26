@@ -53,7 +53,7 @@ NEXT_PUBLIC_SANITY_PROJECT_ID=eg9gx04a
 NEXT_PUBLIC_SANITY_DATASET=ghar
 NEXT_PUBLIC_SUPABASE_URL=https://kpojqhpyllzaxcpgmhmo.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=sb_publishable_fNx7V_VTzPS-5crWWnvzig_Wu6qNXbA
-RESEND_API_KEY=re_QPS2X7pC_P496DX3ekVmhfcTxxVfioj3x
+RESEND_API_KEY=*** (in Vercel env vars only)
 SANITY_API_TOKEN=*** (in Vercel env vars)
 ```
 
@@ -84,7 +84,7 @@ app/globals.css              → Brand colors (@theme inline syntax)
 components/layout/Navbar.tsx → Main navigation (i18n + language switcher)
 components/layout/Footer.tsx → Main footer (connected to Sanity siteSettings)
 components/layout/CookieBanner.tsx → GDPR cookie consent
-app/api/send-volunteer-confirmation/route.ts → Resend email API
+app/api/volunteers/route.ts → Saves the volunteer application + confirmation email
 i18n/routing.ts              → next-intl routing config
 i18n/request.ts              → next-intl request config
 messages/en.json             → English translations

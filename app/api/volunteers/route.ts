@@ -1,11 +1,12 @@
 import { Resend } from "resend";
+import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
+import { escapeHtml } from "@/lib/escapeHtml";
+import { isEmail, text } from "@/lib/formInput";
 import { NextResponse } from "next/server";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
-export async function POST(request: Request) {
-  const { name, email } = await request.json();
-
+async function sendConfirmation(name: string, email: string) {
   try {
     await resend.emails.send({
       from: "GHAR Organization <info@ghar-ngo.com>",
@@ -18,7 +19,7 @@ export async function POST(request: Request) {
             <h1 style="color: white; margin: 0; font-size: 24px;">GHAR Organization</h1>
           </div>
           <div style="padding: 32px; background: #ffffff;">
-            <h2 style="color: #2A2A2A;">Dear ${name},</h2>
+            <h2 style="color: #2A2A2A;">Dear ${escapeHtml(name)},</h2>
             <p style="color: #555; line-height: 1.6;">
               Thank you for applying to volunteer with GHAR Organization. We have received your application and are truly grateful for your interest in supporting our humanitarian mission.
             </p>
@@ -58,8 +59,52 @@ export async function POST(request: Request) {
         </div>
       `,
     });
+  } catch (error) {
+    // The application is already saved, so a failed email must not fail the request.
+    console.error("Volunteer confirmation email error:", error);
+  }
+}
+
+// Public volunteer form: saves the application, then confirms it by email.
+export async function POST(request: Request) {
+  try {
+    const input = await request.json();
+    const cvPrefix = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/volunteer-cvs/`;
+    const cvUrl = text(input.cv_url, 1000);
+    const linkedin = text(input.linkedin_url, 500);
+    const row = {
+      name: text(input.name, 200),
+      phone: text(input.phone, 50),
+      email: text(input.email, 254),
+      country: text(input.country, 100),
+      specialty: text(input.specialty, 100),
+      availability: text(input.availability, 100),
+      message: text(input.message, 5000),
+      // Links are opened from the admin panel, so accept only the expected kinds.
+      linkedin_url: /^[a-z][a-z0-9+.-]*:/i.test(linkedin) && !/^https?:\/\//i.test(linkedin) ? "" : linkedin,
+      cv_url: cvUrl.startsWith(cvPrefix) ? cvUrl : "",
+      status: "pending",
+    };
+    if (!row.name || !isEmail(row.email) || !row.country || !row.specialty || !row.availability) {
+      return NextResponse.json({ error: "Invalid input" }, { status: 400 });
+    }
+
+    const supabase = getSupabaseAdmin();
+
+    // One confirmation per address and day, so the form cannot be used to flood someone's inbox.
+    const { count } = await supabase
+      .from("volunteers")
+      .select("id", { count: "exact", head: true })
+      .eq("email", row.email)
+      .gte("created_at", new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString());
+
+    const { error } = await supabase.from("volunteers").insert([row]);
+    if (error) throw error;
+
+    if (!count) await sendConfirmation(row.name, row.email);
     return NextResponse.json({ success: true });
-  } catch {
-    return NextResponse.json({ error: "Failed to send email" }, { status: 500 });
+  } catch (error) {
+    console.error("Save volunteer error:", error);
+    return NextResponse.json({ error: "Failed to save application" }, { status: 500 });
   }
 }

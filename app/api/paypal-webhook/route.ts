@@ -1,25 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
-import { buildDonationEmailForm } from '@/lib/buildDonationEmail';
+import { safeEqual } from '@/lib/apiAuth';
+import { getSupabaseAdmin } from '@/lib/supabaseAdmin';
+import { sendDonationEmail } from '@/lib/sendDonationEmail';
 
-
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-);
-
-async function verifyPayPalWebhook(req: NextRequest, _body: string): Promise<boolean> {
-  const url = new URL(req.url);
-  const secret = url.searchParams.get('secret');
-  return secret === process.env.PAYPAL_WEBHOOK_SECRET;
+function verifyPayPalWebhook(req: NextRequest): boolean {
+  const secret = new URL(req.url).searchParams.get('secret');
+  return safeEqual(secret, process.env.PAYPAL_WEBHOOK_SECRET);
 }
 
-async function sendInvoiceEmail(donor: Parameters<typeof buildDonationEmailForm>[0]) {
+async function sendInvoiceEmail(donor: Parameters<typeof sendDonationEmail>[0]) {
   try {
-    await fetch(`${process.env.NEXT_PUBLIC_APP_URL}/api/send-invoice`, {
-      method: 'POST',
-      body: buildDonationEmailForm(donor, 'de'),
-    });
+    await sendDonationEmail(donor, 'de');
   } catch (error) {
     console.error('Send invoice error:', error);
   }
@@ -34,12 +25,13 @@ export async function POST(req: NextRequest) {
     const body = await req.text();
 
     // التحقق من صحة الـ Webhook
-    const isValid = await verifyPayPalWebhook(req, body);
+    const isValid = verifyPayPalWebhook(req);
     if (!isValid) {
       console.error('Invalid PayPal webhook signature');
       return NextResponse.json({ error: 'Invalid signature' }, { status: 400 });
     }
 
+    const supabase = getSupabaseAdmin();
     const event = JSON.parse(body);
     const eventType = event.event_type;
 

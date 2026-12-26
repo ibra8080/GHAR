@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useRef } from "react";
 import { Heart, RefreshCw, Shield, Globe, Building2, CreditCard, CheckCircle } from "lucide-react";
-import { createClient } from "@supabase/supabase-js";
 import { useTranslations, useLocale } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import QRCode from "qrcode";
@@ -13,11 +12,6 @@ import { Elements, PaymentElement, useStripe, useElements } from "@stripe/react-
 const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY!);
 
 const STRIPE_ENABLED = false;
-
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-);
 
 // ─── كشف In-App Browser ────────────────────────────────
 const isInAppBrowser = (): boolean => {
@@ -212,6 +206,33 @@ export default function DonateClient({
     }
   }, [status, bankBic, bankIban, recipientName, finalAmount, fullName, selectedProject]);
 
+  // Saves the unfinished donation on the server and returns its id (null on failure)
+  const saveDonation = async (method: string): Promise<string | null> => {
+    try {
+      const res = await fetch("/api/donations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: donorId,
+          name: fullName,
+          email,
+          amount: finalAmount,
+          donation_type: donationType,
+          project: selectedProject,
+          payment_method: method,
+          country: geoData?.country || '',
+          city: geoData?.city || '',
+          ...receiptFields,
+        }),
+      });
+      if (!res.ok) return null;
+      const { id } = await res.json();
+      return id;
+    } catch {
+      return null;
+    }
+  };
+
   // ─── Payment Intent تلقائي عند اكتمال البيانات ─────────
   useEffect(() => {
     if (!STRIPE_ENABLED || !isFormValid || stripeLoading || donationType !== "once") return;
@@ -222,34 +243,12 @@ export default function DonateClient({
       setStripeLoading(true);
       setStripeClientSecret(null);
 
-      let currentDonorId = donorId;
-
-      if (currentDonorId) {
-        await supabase.from("donors").update({
-          amount: finalAmount,
-          donation_type: donationType,
-        }).eq("id", currentDonorId);
-      } else {
-        const { data, error } = await supabase.from("donors").insert([{
-          name: fullName,
-          email: email.toLowerCase(),
-          amount: finalAmount,
-          donation_type: donationType,
-          project: selectedProject,
-          payment_method: "card",
-          status: "abandoned",
-          country: geoData?.country || '',
-          city: geoData?.city || '',
-          ...receiptFields,
-        }]).select().single();
-
-        if (cancelled || error || !data) {
-          if (!cancelled) setStripeLoading(false);
-          return;
-        }
-        currentDonorId = data.id;
-        if (!cancelled) setDonorId(data.id);
+      const currentDonorId = await saveDonation("card");
+      if (cancelled || !currentDonorId) {
+        if (!cancelled) setStripeLoading(false);
+        return;
       }
+      setDonorId(currentDonorId);
 
       const res = await fetch("/api/stripe-payment-intent", {
         method: "POST",
@@ -276,22 +275,8 @@ export default function DonateClient({
     let cancelled = false;
 
     const run = async () => {
-      const { data, error } = await supabase.from("donors").insert([{
-        name: fullName,
-        email: email.toLowerCase(),
-        amount: finalAmount,
-        donation_type: donationType,
-        project: selectedProject,
-        payment_method: "paypal",
-        status: "abandoned",
-        country: geoData?.country || '',
-        city: geoData?.city || '',
-        ...receiptFields,
-      }]).select().single();
-
-      if (!cancelled && !error && data) {
-        setDonorId(data.id);
-      }
+      const id = await saveDonation("paypal");
+      if (!cancelled && id) setDonorId(id);
     };
 
     run();
@@ -300,35 +285,15 @@ export default function DonateClient({
 
   // Keep receipt choice + address in sync once the donor row exists
   useEffect(() => {
-    if (!donorId) return;
-    const timer = setTimeout(() => {
-      supabase.from("donors").update(receiptFields).eq("id", donorId);
-    }, 600);
+    if (!donorId || !isFormValid || status !== "idle") return;
+    const timer = setTimeout(() => { saveDonation("paypal"); }, 600);
     return () => clearTimeout(timer);
-  }, [donorId, wantsReceipt, street, zip, addrCity, addrCountry]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [donorId, status, wantsReceipt, street, zip, addrCity, addrCountry]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const saveDonorToSupabase = async (method: string) => {
-    if (donorId) {
-      const { error } = await supabase.from("donors").update({
-        payment_method: method,
-        status: "abandoned",
-        ...receiptFields,
-      }).eq("id", donorId);
-      return !error;
-    }
-    const { error } = await supabase.from("donors").insert([{
-      name: fullName,
-      email: email.toLowerCase(),
-      amount: finalAmount,
-      donation_type: donationType,
-      project: selectedProject,
-      payment_method: method,
-      status: "abandoned",
-      country: geoData?.country || '',
-      city: geoData?.city || '',
-      ...receiptFields,
-    }]);
-    return !error;
+    const id = await saveDonation(method);
+    if (id) setDonorId(id);
+    return !!id;
   };
 
   const handlePayPalOnce = async () => {

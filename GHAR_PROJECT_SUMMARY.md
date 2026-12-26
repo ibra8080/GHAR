@@ -27,7 +27,7 @@ NEXT_PUBLIC_SANITY_PROJECT_ID=eg9gx04a
 NEXT_PUBLIC_SANITY_DATASET=ghar
 NEXT_PUBLIC_SUPABASE_URL=https://kpojqhpyllzaxcpgmhmo.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=sb_publishable_fNx7V_VTzPS-5crWWnvzig_Wu6qNXbA
-RESEND_API_KEY=re_QPS2X7pC_P496DX3ekVmhfcTxxVfioj3x
+RESEND_API_KEY=*** (in Vercel env vars only)
 SANITY_API_TOKEN=*** (in Vercel env vars only)
 ```
 
@@ -102,7 +102,7 @@ components/layout/Navbar.tsx          → i18n + language switcher
 components/layout/Footer.tsx          → Sanity siteSettings + projects props
 components/layout/CookieBanner.tsx    → GDPR
 app/[locale]/layout.tsx               → Fetches: messages, siteSettings, projects → Footer
-app/admin/donations/page.tsx          → Admin dashboard (password: ghar2026admin)
+app/admin/donations/page.tsx          → Admin dashboard (Supabase Auth login)
 app/admin/layout.tsx                  → Admin layout with globals.css
 app/api/ping/route.ts                 → Supabase keep-alive ping
 vercel.json                           → Cron job (daily ping at 8am)
@@ -136,7 +136,7 @@ messages/en.json, ar.json, de.json    → All translations
 
 ## 🔐 Admin Dashboard (`/admin/donations`)
 - **URL:** `https://ghar-seven.vercel.app/admin/donations`
-- **Password:** `ghar2026admin` ⚠️ (change before production launch)
+- **Login:** Supabase Auth account listed in `public.admins`
 - **Features:** Stats, table with filters, status update (Complete/Cancel/Pending), CSV export
 - **Note:** Uses anon key — consider upgrading to service role for production
 
@@ -177,7 +177,7 @@ messages/en.json, ar.json, de.json    → All translations
 - [ ] **Domain:** Connect `ghar-ngo.de` to Vercel
 - [ ] **Resend:** Connect `ghar-ngo.de` for email delivery
 - [ ] **PayPal Business:** Connect organization account
-- [ ] **Admin Password:** Move to env var (currently hardcoded `ghar2026admin`)
+- [x] **Admin login:** Supabase Auth
 - [ ] **Real Content:** Replace test data in Sanity Studio with real content
 
 ### Testing

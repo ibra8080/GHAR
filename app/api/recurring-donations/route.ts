@@ -1,21 +1,26 @@
-import { createClient } from "@supabase/supabase-js";
+import { requireCron } from "@/lib/apiAuth";
+import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { NextResponse } from "next/server";
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-);
+export async function GET(req: Request) {
+  const denied = requireCron(req);
+  if (denied) return denied;
 
-export async function GET() {
   try {
+    const supabase = getSupabaseAdmin();
     const today = new Date().toISOString().split("T")[0];
 
-    const { data: masters } = await supabase
+    // Also catch up on charges missed in the last 7 days (e.g. a failed cron run).
+    const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split("T")[0];
+
+    const { data: masters, error } = await supabase
       .from("donors")
       .select("*")
       .eq("is_recurring_master", true)
       .eq("recurring_active", true)
-      .eq("next_charge_date", today);
+      .gte("next_charge_date", weekAgo)
+      .lte("next_charge_date", today);
+    if (error) throw error;
 
     if (!masters || masters.length === 0) {
       return NextResponse.json({ status: "ok", generated: 0 });
