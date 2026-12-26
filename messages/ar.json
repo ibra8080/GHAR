@@ -98,7 +98,7 @@
     "summaryType": "النوع:",
     "summaryProject": "المشروع:",
     "successMessage": "✅ تم حفظ معلوماتك. جاري التحويل إلى PayPal...",
-    "errorMessage": "لا نقبل التبرعات الإلكترونية حالياً. يرجى التبرع عبر التحويل البنكي أو التواصل معنا على info@ghar.de",
+    "errorMessage": "لم تكتمل عملية الدفع. يرجى المحاولة مرة أخرى، أو التبرع عبر التحويل البنكي، أو التواصل معنا على info@ghar-ngo.com",
     "processing": "جاري المعالجة...",
     "donatePayPal": "تبرع عبر PayPal",
     "redirectMessage": "سيتم تحويلك إلى PayPal لإتمام تبرعك بأمان",

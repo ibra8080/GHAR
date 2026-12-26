@@ -98,7 +98,7 @@
     "summaryType": "Type:",
     "summaryProject": "Project:",
     "successMessage": "✅ Your information has been saved. Redirecting to PayPal...",
-    "errorMessage": "We are not currently accepting donations online. Please use bank transfer or contact us at info@ghar.de",
+    "errorMessage": "The payment was not completed. Please try again, use bank transfer or contact us at info@ghar-ngo.com",
     "processing": "Processing...",
     "donatePayPal": "Donate with PayPal",
     "redirectMessage": "You will be redirected to PayPal to complete your donation securely",
