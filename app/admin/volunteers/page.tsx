@@ -61,6 +61,25 @@ function VolunteersDashboard() {
     fetchVolunteers(); // eslint-disable-line react-hooks/set-state-in-effect
   }, []);
 
+  // CVs are private: the server hands out a link that works for a few minutes.
+  // The tab opens first, because browsers block one that opens after waiting.
+  const openCv = async (volunteerId: string) => {
+    const tab = window.open("", "_blank");
+    const res = await adminPost("/api/volunteer-cv-link", { volunteerId }).catch(() => null);
+    if (!res?.ok) {
+      tab?.close();
+      alert("❌ Could not open the CV");
+      return;
+    }
+    const { url } = await res.json();
+    if (tab) {
+      tab.opener = null;
+      tab.location.href = url;
+    } else {
+      window.location.href = url;
+    }
+  };
+
   const handleInvite = async () => {
     if (!invitePopup || !interviewerName || !interviewLink) return;
     setSending(true);
@@ -243,8 +262,8 @@ function VolunteersDashboard() {
                 {detailsPopup.cv_url && (
                   <div className="flex justify-between border-b border-gray-50 pb-2">
                     <span className="text-gray-400">CV</span>
-                    <a href={detailsPopup.cv_url} target="_blank" rel="noopener noreferrer"
-                      className="text-primary hover:underline">Download CV</a>
+                    <button onClick={() => openCv(detailsPopup.id)}
+                      className="text-primary hover:underline">Open CV</button>
                   </div>
                 )}
                 {detailsPopup.message && (
@@ -434,10 +453,10 @@ function VolunteersDashboard() {
                             </a>
                           )}
                           {volunteer.cv_url && (
-                            <a href={volunteer.cv_url} target="_blank" rel="noopener noreferrer"
+                            <button onClick={() => openCv(volunteer.id)}
                               className="text-xs bg-primary/10 text-primary hover:bg-primary/20 px-2 py-1 rounded-lg flex items-center gap-1 transition-colors">
                               <FileText size={10} />CV
-                            </a>
+                            </button>
                           )}
                           {!volunteer.linkedin_url && !volunteer.cv_url && <span className="text-xs text-gray-300">—</span>}
                         </div>

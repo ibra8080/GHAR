@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Heart, Globe, Users, MapPin } from "lucide-react";
 import { createClient } from "@supabase/supabase-js";
+import { CV_BUCKET, CV_MAX_BYTES } from "@/lib/volunteerCv";
 import { useTranslations, useLocale } from "next-intl";
 
 const supabase = createClient(
@@ -46,9 +47,35 @@ const typeLabels: Record<string, Record<string, string>> = {
   'volunteer': { en: 'Volunteer', ar: 'تطوع', de: 'Freiwillig' },
 };
 
+// Uploads the CV to private storage and returns its file name
+async function uploadCv(file: File): Promise<string> {
+  const res = await fetch("/api/volunteer-cv", { method: "POST" });
+  if (!res.ok) throw new Error("No upload permission");
+  const { path, token } = await res.json();
+  // Some phones report no file type for a PDF, so it is set here
+  const pdf = new Blob([file], { type: "application/pdf" });
+  const { error } = await supabase.storage.from(CV_BUCKET).uploadToSignedUrl(path, token, pdf);
+  if (error) throw error;
+  return path;
+}
+
+const cvErrors = {
+  file: {
+    en: "Please choose a PDF file of at most 10 MB.",
+    ar: "يرجى اختيار ملف PDF بحجم لا يتجاوز 10 ميجابايت.",
+    de: "Bitte wählen Sie eine PDF-Datei mit höchstens 10 MB.",
+  },
+  upload: {
+    en: "The CV could not be uploaded. Please try again, or remove the file and send the application without it.",
+    ar: "تعذر رفع السيرة الذاتية. يرجى المحاولة مرة أخرى، أو إزالة الملف وإرسال الطلب بدونه.",
+    de: "Der Lebenslauf konnte nicht hochgeladen werden. Bitte versuchen Sie es erneut oder entfernen Sie die Datei und senden Sie die Bewerbung ohne sie.",
+  },
+};
+
 export default function VolunteerClient({ jobs }: { jobs: Job[] }) {
   const [form, setForm] = useState({ name: "", phone: "", email: "", country: "", specialty: "", availability: "", message: "", linkedin_url: "" });
   const [cvFile, setCvFile] = useState<File | null>(null);
+  const [cvError, setCvError] = useState<keyof typeof cvErrors | null>(null);
   const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [emailError, setEmailError] = useState("");
   const t = useTranslations("volunteer");
@@ -60,28 +87,39 @@ export default function VolunteerClient({ jobs }: { jobs: Job[] }) {
     { icon: <Users size={28} className="text-primary" />, title: t("reason3Title"), desc: t("reason3Desc") },
   ];
 
+  const handleCvChange = async (input: HTMLInputElement) => {
+    const file = input.files?.[0] || null;
+    setCvError(null);
+    setCvFile(null);
+    if (!file) return;
+    const isPdf = (await file.slice(0, 1024).text()).includes("%PDF-");
+    if (!isPdf || file.size > CV_MAX_BYTES) {
+      input.value = "";
+      setCvError("file");
+      return;
+    }
+    setCvFile(file);
+  };
+
   const handleSubmit = async () => {
     if (!form.name || !form.email || !form.country || !form.specialty || !form.availability) return;
     setStatus("loading");
 
-    let cv_url = "";
-
+    let cv_path = "";
     if (cvFile) {
-      const fileExt = cvFile.name.split(".").pop();
-      const fileName = `${Date.now()}-${form.email}.${fileExt}`;
-      const { error: uploadError } = await supabase.storage
-        .from("volunteer-cvs")
-        .upload(fileName, cvFile);
-      if (!uploadError) {
-        const { data } = supabase.storage.from("volunteer-cvs").getPublicUrl(fileName);
-        cv_url = data.publicUrl;
+      try {
+        cv_path = await uploadCv(cvFile);
+      } catch {
+        setCvError("upload");
+        setStatus("idle");
+        return;
       }
     }
 
     const res = await fetch("/api/volunteers", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...form, cv_url }),
+      body: JSON.stringify({ ...form, cv_path }),
     }).catch(() => null);
 
     if (!res?.ok) { setStatus("error"); return; }
@@ -173,10 +211,11 @@ export default function VolunteerClient({ jobs }: { jobs: Job[] }) {
                 <input
                   type="file"
                   accept=".pdf"
-                  onChange={(e) => setCvFile(e.target.files?.[0] || null)}
+                  onChange={(e) => handleCvChange(e.target)}
                   className="text-sm text-gray-600 w-full"
                 />
                 {cvFile && <p className="text-xs text-secondary mt-1">✅ {cvFile.name}</p>}
+                {cvError && <p className="text-xs text-red-500 mt-1">{cvErrors[cvError][locale as "en" | "ar" | "de"] ?? cvErrors[cvError].en}</p>}
               </div>
               {status === "success" && <p className="text-secondary text-sm text-center">{t("successMessage")}</p>}
               {status === "error" && <p className="text-red-500 text-sm text-center">{t("errorMessage")}</p>}
