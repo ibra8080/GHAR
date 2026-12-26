@@ -1,16 +1,17 @@
-import { createClient } from "@supabase/supabase-js";
+import { requireCron } from "@/lib/apiAuth";
+import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
-
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-);
+import { escapeHtml } from "@/lib/escapeHtml";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
-export async function GET() {
+export async function GET(req: Request) {
+  const denied = requireCron(req);
+  if (denied) return denied;
+
   try {
+    const supabase = getSupabaseAdmin();
     const sevenDaysAgo = new Date();
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
     const eightDaysAgo = new Date();
@@ -40,7 +41,7 @@ export async function GET() {
               <h1 style="color: white; margin: 0; font-size: 24px;">GHAR Organization</h1>
             </div>
             <div style="padding: 32px; background: #ffffff;">
-              <h2 style="color: #2A2A2A;">Dear ${donor.name},</h2>
+              <h2 style="color: #2A2A2A;">Dear ${escapeHtml(donor.name)},</h2>
               <p style="color: #555; line-height: 1.6;">
                 We wanted to follow up regarding your monthly donation, which has now been paused for a week.
               </p>
