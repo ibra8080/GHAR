@@ -74,7 +74,16 @@ export const job = defineType({
     defineField({
       name: 'applyEmail',
       title: 'Apply Email',
+      description: 'Volunteer ads: leave empty, then "Apply" opens our volunteer form.',
       type: 'string',
+    }),
+    defineField({
+      name: 'isMedical',
+      title: 'Medical volunteers',
+      description: 'The form opens with "Medical / Healthcare" already chosen.',
+      type: 'boolean',
+      initialValue: false,
+      hidden: ({ document }) => document?.type !== 'volunteer',
     }),
     defineField({
       name: 'isActive',

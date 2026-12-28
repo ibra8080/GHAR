@@ -4,6 +4,7 @@ import { ArrowLeft, MapPin, Mail } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { client } from "@/sanity/lib/client";
 import { notFound } from "next/navigation";
+import { volunteerFormLink } from "@/lib/volunteerForm";
 
 async function getJob(id: string) {
   try {
@@ -22,6 +23,7 @@ async function getJob(id: string) {
         type,
         location,
         applyEmail,
+        isMedical,
       }
     `, { id });
   } catch {
@@ -43,6 +45,11 @@ export default async function JobDetailPage({
   const getTitle = () => locale === "ar" ? job.titleAr : locale === "de" ? job.titleDe : job.title;
   const getDesc = () => locale === "ar" ? job.descAr : locale === "de" ? job.descDe : job.desc;
   const getRequirements = () => locale === "ar" ? job.requirementsAr : locale === "de" ? job.requirementsDe : job.requirements;
+
+  // Volunteers apply through our form, unless the ad names an e-mail address
+  const applyLink = job.type === "volunteer" && !job.applyEmail
+    ? volunteerFormLink(locale, job.isMedical === true)
+    : `mailto:${job.applyEmail}?subject=${encodeURIComponent(`Application: ${getTitle()}`)}`;
 
   const typeLabels: Record<string, Record<string, string>> = {
     'full-time': { en: 'Full-time', ar: 'دوام كامل', de: 'Vollzeit' },
@@ -88,9 +95,9 @@ export default async function JobDetailPage({
           <div className="md:col-span-2 flex flex-col gap-8">
             <div>
               <h2 className="text-2xl font-bold text-dark mb-4">
-                {locale === "ar" ? "عن الوظيفة" : locale === "de" ? "Über die Stelle" : "About the Role"}
+                {locale === "ar" ? (job.type === "volunteer" ? "عن فرصة التطوع" : "عن الوظيفة") : locale === "de" ? (job.type === "volunteer" ? "Über das Ehrenamt" : "Über die Stelle") : "About the Role"}
               </h2>
-              <p className="text-gray-600 leading-relaxed">{getDesc()}</p>
+              <p className="text-gray-600 leading-relaxed whitespace-pre-line">{getDesc()}</p>
             </div>
 
             {getRequirements() && (
@@ -98,7 +105,7 @@ export default async function JobDetailPage({
                 <h2 className="text-2xl font-bold text-dark mb-4">
                   {locale === "ar" ? "المتطلبات" : locale === "de" ? "Anforderungen" : "Requirements"}
                 </h2>
-                <p className="text-gray-600 leading-relaxed">{getRequirements()}</p>
+                <p className="text-gray-600 leading-relaxed whitespace-pre-line">{getRequirements()}</p>
               </div>
             )}
           </div>
@@ -116,7 +123,7 @@ export default async function JobDetailPage({
                     <p className="text-dark text-sm font-medium">{job.location}</p>
                   </div>
                 </div>
-                <div className="flex items-center gap-3">
+                {job.applyEmail && <div className="flex items-center gap-3">
                   <Mail size={18} className="text-primary shrink-0" />
                   <div>
                     <p className="text-xs text-gray-400">{locale === "ar" ? "البريد الإلكتروني" : locale === "de" ? "E-Mail" : "Apply via Email"}</p>
@@ -125,10 +132,10 @@ export default async function JobDetailPage({
                       {job.applyEmail}
                     </a>
                   </div>
-                </div>
+                </div>}
               </div>
 
-              <a href={`mailto:${job.applyEmail}?subject=Application: ${getTitle()}`}
+              <a href={applyLink}
                 className="block w-full bg-primary hover:bg-blue-800 text-white text-center py-3 rounded-lg font-semibold transition-colors mb-3">
                 {t("applyNow")}
               </a>

@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Heart, Globe, Users, MapPin } from "lucide-react";
 import { createClient } from "@supabase/supabase-js";
-import { CV_BUCKET, CV_MAX_BYTES } from "@/lib/volunteerCv";
+import { CV_BUCKET, CV_MAX_BYTES, CV_TYPES, type CvType } from "@/lib/volunteerCv";
+import { MEDICAL_SPECIALTY } from "@/lib/volunteerForm";
 import { useTranslations, useLocale } from "next-intl";
 
 const supabase = createClient(
@@ -13,7 +14,7 @@ const supabase = createClient(
 );
 
 const specialties = [
-  "Medical / Healthcare", "Education / Teaching", "Engineering / Technical",
+  MEDICAL_SPECIALTY, "Education / Teaching", "Engineering / Technical",
   "Legal / Compliance", "Finance / Accounting", "Marketing / Communications",
   "Logistics / Operations", "Social Work / Counseling", "Translation / Languages",
   "IT / Software Development", "Other",
@@ -47,39 +48,62 @@ const typeLabels: Record<string, Record<string, string>> = {
   'volunteer': { en: 'Volunteer', ar: 'تطوع', de: 'Freiwillig' },
 };
 
+// Recognises a file by its first bytes, because phones do not always report a file type
+async function detectCvType(file: File): Promise<CvType | null> {
+  const start = new Uint8Array(await file.slice(0, 1024).arrayBuffer());
+  const startsWith = (...bytes: number[]) => bytes.every((byte, i) => start[i] === byte);
+  if (new TextDecoder("latin1").decode(start).includes("%PDF-")) return "pdf";
+  if (startsWith(0x50, 0x4b, 0x03, 0x04) && /\.docx$/i.test(file.name)) return "docx";
+  if (startsWith(0xd0, 0xcf, 0x11, 0xe0) && /\.doc$/i.test(file.name)) return "doc";
+  return null;
+}
+
 // Uploads the CV to private storage and returns its file name
 async function uploadCv(file: File): Promise<string> {
-  const res = await fetch("/api/volunteer-cv", { method: "POST" });
-  if (!res.ok) throw new Error("No upload permission");
+  const type = await detectCvType(file);
+  const res = await fetch("/api/volunteer-cv", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ type }),
+  });
+  if (!type || !res.ok) throw new Error("No upload permission");
   const { path, token } = await res.json();
-  // Some phones report no file type for a PDF, so it is set here
-  const pdf = new Blob([file], { type: "application/pdf" });
-  const { error } = await supabase.storage.from(CV_BUCKET).uploadToSignedUrl(path, token, pdf);
+  const { error } = await supabase.storage
+    .from(CV_BUCKET)
+    .uploadToSignedUrl(path, token, new Blob([file], { type: CV_TYPES[type] }));
   if (error) throw error;
   return path;
 }
 
-const cvErrors = {
-  file: {
-    en: "Please choose a PDF file of at most 10 MB.",
-    ar: "يرجى اختيار ملف PDF بحجم لا يتجاوز 10 ميجابايت.",
-    de: "Bitte wählen Sie eine PDF-Datei mit höchstens 10 MB.",
-  },
-  upload: {
-    en: "The CV could not be uploaded. Please try again, or remove the file and send the application without it.",
-    ar: "تعذر رفع السيرة الذاتية. يرجى المحاولة مرة أخرى، أو إزالة الملف وإرسال الطلب بدونه.",
-    de: "Der Lebenslauf konnte nicht hochgeladen werden. Bitte versuchen Sie es erneut oder entfernen Sie die Datei und senden Sie die Bewerbung ohne sie.",
-  },
+const emptyForm = {
+  name: "", phone: "", email: "", country: "", specialty: "", availability: "", message: "", linkedin_url: "",
+  medical_profession: "", nationality: "", years_experience: "", humanitarian_experience: "",
 };
 
+const inputClass = "border border-gray-200 rounded-lg px-4 py-3 text-sm text-dark focus:outline-none focus:border-primary transition-colors";
+
 export default function VolunteerClient({ jobs }: { jobs: Job[] }) {
-  const [form, setForm] = useState({ name: "", phone: "", email: "", country: "", specialty: "", availability: "", message: "", linkedin_url: "" });
+  const [form, setForm] = useState(emptyForm);
   const [cvFile, setCvFile] = useState<File | null>(null);
-  const [cvError, setCvError] = useState<keyof typeof cvErrors | null>(null);
+  const [cvError, setCvError] = useState<"cvFileError" | "cvUploadError" | null>(null);
   const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [emailError, setEmailError] = useState("");
+  const cvInput = useRef<HTMLInputElement>(null);
   const t = useTranslations("volunteer");
   const locale = useLocale();
+
+  const isMedical = form.specialty === MEDICAL_SPECIALTY;
+  const isComplete = Boolean(
+    form.name && form.email && !emailError && form.country && form.specialty && form.availability && cvFile &&
+    (!isMedical || (form.phone && form.medical_profession && form.nationality && form.years_experience))
+  );
+
+  // The medical volunteer ad links here with ?specialty=medical
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("specialty") === "medical") {
+      setForm((current) => ({ ...current, specialty: MEDICAL_SPECIALTY })); // eslint-disable-line react-hooks/set-state-in-effect
+    }
+  }, []);
 
   const reasons = [
     { icon: <Heart size={28} className="text-primary" />, title: t("reason1Title"), desc: t("reason1Desc") },
@@ -92,28 +116,25 @@ export default function VolunteerClient({ jobs }: { jobs: Job[] }) {
     setCvError(null);
     setCvFile(null);
     if (!file) return;
-    const isPdf = (await file.slice(0, 1024).text()).includes("%PDF-");
-    if (!isPdf || file.size > CV_MAX_BYTES) {
+    if (file.size > CV_MAX_BYTES || !(await detectCvType(file))) {
       input.value = "";
-      setCvError("file");
+      setCvError("cvFileError");
       return;
     }
     setCvFile(file);
   };
 
   const handleSubmit = async () => {
-    if (!form.name || !form.email || !form.country || !form.specialty || !form.availability) return;
+    if (!isComplete || !cvFile) return;
     setStatus("loading");
 
-    let cv_path = "";
-    if (cvFile) {
-      try {
-        cv_path = await uploadCv(cvFile);
-      } catch {
-        setCvError("upload");
-        setStatus("idle");
-        return;
-      }
+    let cv_path: string;
+    try {
+      cv_path = await uploadCv(cvFile);
+    } catch {
+      setCvError("cvUploadError");
+      setStatus("idle");
+      return;
     }
 
     const res = await fetch("/api/volunteers", {
@@ -125,8 +146,9 @@ export default function VolunteerClient({ jobs }: { jobs: Job[] }) {
     if (!res?.ok) { setStatus("error"); return; }
 
     setStatus("success");
-    setForm({ name: "", phone: "", email: "", country: "", specialty: "", availability: "", message: "", linkedin_url: "" });
+    setForm(emptyForm);
     setCvFile(null);
+    if (cvInput.current) cvInput.current.value = "";
   };
 
   const getTitle = (job: Job) => locale === "ar" ? job.titleAr : locale === "de" ? job.titleDe : job.title;
@@ -149,7 +171,7 @@ export default function VolunteerClient({ jobs }: { jobs: Job[] }) {
       </section>
 
       {/* Volunteer Form */}
-      <section className="py-16 bg-primary/5">
+      <section id="apply" className="py-16 bg-primary/5 scroll-mt-20">
         <div className="max-w-3xl mx-auto px-4">
           <h2 className="text-3xl font-bold text-dark mb-2 text-center">{t("formTitle")}</h2>
           <p className="text-gray-500 text-center mb-10">{t("formSubtitle")}</p>
@@ -159,7 +181,7 @@ export default function VolunteerClient({ jobs }: { jobs: Job[] }) {
                 <input type="text" placeholder={t("namePlaceholder")} value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
                   className="border border-gray-200 rounded-lg px-4 py-3 text-sm text-dark focus:outline-none focus:border-primary transition-colors" />
-                <input type="tel" placeholder={t("phonePlaceholder")} value={form.phone}
+                <input type="tel" placeholder={isMedical ? `${t("phonePlaceholder")} *` : t("phonePlaceholder")} value={form.phone}
                   onChange={(e) => {
                     const val = e.target.value.replace(/[^0-9+\s\-()]/g, "");
                     setForm({ ...form, phone: val });
@@ -189,6 +211,20 @@ export default function VolunteerClient({ jobs }: { jobs: Job[] }) {
                 <option value="">{t("specialtyPlaceholder")}</option>
                 {specialties.map((s) => <option key={s} value={s}>{s}</option>)}
               </select>
+              {isMedical && (
+                <>
+                  <input type="text" placeholder={t("medicalProfession")} value={form.medical_profession}
+                    onChange={(e) => setForm({ ...form, medical_profession: e.target.value })} className={inputClass} />
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <input type="text" placeholder={t("nationality")} value={form.nationality}
+                      onChange={(e) => setForm({ ...form, nationality: e.target.value })} className={inputClass} />
+                    <input type="text" inputMode="numeric" placeholder={t("yearsExperience")} value={form.years_experience}
+                      onChange={(e) => setForm({ ...form, years_experience: e.target.value.replace(/\D/g, "").slice(0, 2) })} className={inputClass} />
+                  </div>
+                  <textarea rows={3} placeholder={t("humanitarianExperience")} value={form.humanitarian_experience}
+                    onChange={(e) => setForm({ ...form, humanitarian_experience: e.target.value })} className={`${inputClass} resize-none`} />
+                </>
+              )}
               <select value={form.availability} onChange={(e) => setForm({ ...form, availability: e.target.value })}
                 className="border border-gray-200 rounded-lg px-4 py-3 text-sm text-dark focus:outline-none focus:border-primary transition-colors">
                 <option value="">{t("availabilityPlaceholder")}</option>
@@ -205,22 +241,23 @@ export default function VolunteerClient({ jobs }: { jobs: Job[] }) {
                 className="border border-gray-200 rounded-lg px-4 py-3 text-sm text-dark focus:outline-none focus:border-primary transition-colors"
               />
               <div className="border border-gray-200 rounded-lg px-4 py-3">
-                <label className="text-sm text-gray-500 block mb-2">
-                  {locale === "ar" ? "السيرة الذاتية PDF (اختياري)" : locale === "de" ? "Lebenslauf PDF (optional)" : "CV / Resume PDF (optional)"}
-                </label>
+                <label htmlFor="cv" className="text-sm text-gray-500 block mb-2">{t("cvLabel")}</label>
                 <input
+                  id="cv"
+                  ref={cvInput}
                   type="file"
-                  accept=".pdf"
+                  accept=".pdf,.doc,.docx"
                   onChange={(e) => handleCvChange(e.target)}
                   className="text-sm text-gray-600 w-full"
                 />
                 {cvFile && <p className="text-xs text-secondary mt-1">✅ {cvFile.name}</p>}
-                {cvError && <p className="text-xs text-red-500 mt-1">{cvErrors[cvError][locale as "en" | "ar" | "de"] ?? cvErrors[cvError].en}</p>}
+                <p className="text-xs text-gray-400 mt-2">{t("cvHint")}</p>
+                {cvError && <p className="text-xs text-red-500 mt-1">{t(cvError)}</p>}
               </div>
               {status === "success" && <p className="text-secondary text-sm text-center">{t("successMessage")}</p>}
               {status === "error" && <p className="text-red-500 text-sm text-center">{t("errorMessage")}</p>}
               <button onClick={handleSubmit}
-                disabled={status === "loading" || !form.name || !form.email || !form.country || !form.specialty || !form.availability || !!emailError}
+                disabled={status === "loading" || !isComplete}
                 className="bg-primary hover:bg-secondary text-white py-3 rounded-lg font-semibold text-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
                 {status === "loading" ? t("submitting") : t("submitApplication")}
               </button>
@@ -246,7 +283,7 @@ export default function VolunteerClient({ jobs }: { jobs: Job[] }) {
                   <MapPin size={12} />
                   <span>{job.location}</span>
                 </div>
-                <p className="text-gray-500 text-sm leading-relaxed mb-4">{getDesc(job)}</p>
+                <p className="text-gray-500 text-sm leading-relaxed mb-4 line-clamp-4">{getDesc(job)}</p>
                 <Link href={`/${locale}/jobs/${job.id}`} className="text-primary text-sm font-medium hover:underline">
                   {t("applyNow")} →
                 </Link>

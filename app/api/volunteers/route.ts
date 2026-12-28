@@ -3,6 +3,7 @@ import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { escapeHtml } from "@/lib/escapeHtml";
 import { isEmail, text } from "@/lib/formInput";
 import { isNewCvPath } from "@/lib/volunteerCv";
+import { MEDICAL_SPECIALTY } from "@/lib/volunteerForm";
 import { NextResponse } from "next/server";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
@@ -72,6 +73,8 @@ export async function POST(request: Request) {
     const input = await request.json();
     const cvPath = text(input.cv_path, 100);
     const linkedin = text(input.linkedin_url, 500);
+    const isMedical = text(input.specialty, 100) === MEDICAL_SPECIALTY;
+    const years = Math.round(Number(input.years_experience));
     const row = {
       name: text(input.name, 200),
       phone: text(input.phone, 50),
@@ -84,8 +87,17 @@ export async function POST(request: Request) {
       linkedin_url: /^[a-z][a-z0-9+.-]*:/i.test(linkedin) && !/^https?:\/\//i.test(linkedin) ? "" : linkedin,
       cv_url: isNewCvPath(cvPath) ? cvPath : "",
       status: "pending",
+      ...(isMedical && {
+        medical_profession: text(input.medical_profession, 200),
+        nationality: text(input.nationality, 100),
+        years_experience: input.years_experience !== "" && years >= 0 && years <= 70 ? years : null,
+        humanitarian_experience: text(input.humanitarian_experience, 3000),
+      }),
     };
-    if (!row.name || !isEmail(row.email) || !row.country || !row.specialty || !row.availability) {
+    // The CV is required for everyone, the extra answers only for medical volunteers.
+    const medicalComplete =
+      !isMedical || (row.phone && row.medical_profession && row.nationality && row.years_experience !== null);
+    if (!row.name || !isEmail(row.email) || !row.country || !row.specialty || !row.availability || !row.cv_url || !medicalComplete) {
       return NextResponse.json({ error: "Invalid input" }, { status: 400 });
     }
 

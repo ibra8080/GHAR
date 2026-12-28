@@ -17,6 +17,10 @@ type Volunteer = {
   message: string;
   linkedin_url: string;
   cv_url: string;
+  medical_profession?: string | null;
+  nationality?: string | null;
+  years_experience?: number | null;
+  humanitarian_experience?: string | null;
   status: string;
   notes: string;
   interviewer_name: string;
@@ -160,10 +164,10 @@ function VolunteersDashboard() {
   };
 
   const exportCSV = () => {
-    const headers = ["Name", "Email", "Phone", "Country", "Specialty", "Availability", "LinkedIn", "Status", "Date"];
+    const headers = ["Name", "Email", "Phone", "Country", "Specialty", "Availability", "Medical Profession", "Nationality", "Years of Experience", "LinkedIn", "Status", "Date"];
     const rows = filtered.map(v => [
       v.name, v.email, v.phone || '', v.country, v.specialty,
-      v.availability, v.linkedin_url || '', v.status,
+      v.availability, v.medical_profession, v.nationality, v.years_experience, v.linkedin_url || '', v.status,
       new Date(v.created_at).toLocaleDateString()
     ]);
     downloadCsv("ghar-volunteers.csv", [headers, ...rows]);
@@ -246,6 +250,11 @@ function VolunteersDashboard() {
                   { label: "Country", value: detailsPopup.country },
                   { label: "Specialty", value: detailsPopup.specialty },
                   { label: "Availability", value: detailsPopup.availability },
+                  ...(detailsPopup.medical_profession ? [
+                    { label: "Medical profession", value: detailsPopup.medical_profession },
+                    { label: "Nationality", value: detailsPopup.nationality },
+                    { label: "Years of experience", value: detailsPopup.years_experience },
+                  ] : []),
                 ].map(({ label, value }) => (
                   <div key={label} className="flex justify-between border-b border-gray-50 pb-2">
                     <span className="text-gray-400">{label}</span>
@@ -264,6 +273,14 @@ function VolunteersDashboard() {
                     <span className="text-gray-400">CV</span>
                     <button onClick={() => openCv(detailsPopup.id)}
                       className="text-primary hover:underline">Open CV</button>
+                  </div>
+                )}
+                {detailsPopup.humanitarian_experience && (
+                  <div className="flex flex-col gap-1 border-b border-gray-50 pb-2">
+                    <span className="text-gray-400">Humanitarian experience</span>
+                    <p className="text-dark leading-relaxed bg-gray-50 rounded-lg p-3 mt-1 whitespace-pre-line">
+                      {detailsPopup.humanitarian_experience}
+                    </p>
                   </div>
                 )}
                 {detailsPopup.message && (
