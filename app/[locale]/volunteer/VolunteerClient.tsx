@@ -6,6 +6,7 @@ import { Heart, Globe, Users, MapPin } from "lucide-react";
 import { createClient } from "@supabase/supabase-js";
 import { CV_BUCKET, CV_MAX_BYTES, CV_TYPES, type CvType } from "@/lib/volunteerCv";
 import { MEDICAL_SPECIALTY } from "@/lib/volunteerForm";
+import PrivacyNotice from "./PrivacyNotice";
 import { useTranslations, useLocale } from "next-intl";
 
 const supabase = createClient(
@@ -78,6 +79,7 @@ async function uploadCv(file: File): Promise<string> {
 const emptyForm = {
   name: "", phone: "", email: "", country: "", specialty: "", availability: "", message: "", linkedin_url: "",
   medical_profession: "", nationality: "", years_experience: "", humanitarian_experience: "",
+  privacy_confirmed: false, keep_for_future: false,
 };
 
 const inputClass = "border border-gray-200 rounded-lg px-4 py-3 text-sm text-dark focus:outline-none focus:border-primary transition-colors";
@@ -94,7 +96,7 @@ export default function VolunteerClient({ jobs }: { jobs: Job[] }) {
 
   const isMedical = form.specialty === MEDICAL_SPECIALTY;
   const isComplete = Boolean(
-    form.name && form.email && !emailError && form.country && form.specialty && form.availability && cvFile &&
+    form.name && form.email && !emailError && form.country && form.specialty && form.availability && cvFile && form.privacy_confirmed &&
     (!isMedical || (form.phone && form.medical_profession && form.nationality && form.years_experience))
   );
 
@@ -253,6 +255,25 @@ export default function VolunteerClient({ jobs }: { jobs: Job[] }) {
                 {cvFile && <p className="text-xs text-secondary mt-1">✅ {cvFile.name}</p>}
                 <p className="text-xs text-gray-400 mt-2">{t("cvHint")}</p>
                 {cvError && <p className="text-xs text-red-500 mt-1">{t(cvError)}</p>}
+              </div>
+              <div className="flex flex-col gap-3 text-sm text-gray-600">
+                <div className="flex items-start gap-3">
+                  <input id="privacy" type="checkbox" checked={form.privacy_confirmed}
+                    onChange={(e) => setForm({ ...form, privacy_confirmed: e.target.checked })}
+                    className="mt-1 h-4 w-4 shrink-0 accent-primary" />
+                  <div>
+                    {t.rich("privacyConfirm", {
+                      label: (chunks) => <label htmlFor="privacy">{chunks}</label>,
+                      notice: (chunks) => <PrivacyNotice locale={locale}>{chunks}</PrivacyNotice>,
+                    })}
+                  </div>
+                </div>
+                <label className="flex items-start gap-3">
+                  <input type="checkbox" checked={form.keep_for_future}
+                    onChange={(e) => setForm({ ...form, keep_for_future: e.target.checked })}
+                    className="mt-1 h-4 w-4 shrink-0 accent-primary" />
+                  <span>{t("keepForFuture")}</span>
+                </label>
               </div>
               {status === "success" && <p className="text-secondary text-sm text-center">{t("successMessage")}</p>}
               {status === "error" && <p className="text-red-500 text-sm text-center">{t("errorMessage")}</p>}

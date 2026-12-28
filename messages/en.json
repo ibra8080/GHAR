@@ -142,6 +142,8 @@
     "cvHint": "Please do not send passport copies, certificates or other sensitive documents at this stage.",
     "cvFileError": "Please choose a PDF or Word file of at most 10 MB.",
     "cvUploadError": "The CV could not be uploaded. Please try again. If it still does not work, write to info@ghar-ngo.com.",
+    "privacyConfirm": "<label>I have read the</label> <notice>volunteer privacy notice</notice>. *",
+    "keepForFuture": "Optional: You may keep my details for up to 2 years to contact me about future volunteer opportunities. I can withdraw this consent at any time by e-mail to info@ghar-ngo.com.",
     "submitting": "Submitting...",
     "submitApplication": "Submit Application",
     "successMessage": "✅ Application submitted successfully! We will be in touch soon.",
