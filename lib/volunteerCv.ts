@@ -1,7 +1,16 @@
 export const CV_BUCKET = "volunteer-cvs";
 export const CV_MAX_BYTES = 10 * 1024 * 1024;
 
-const NEW_CV = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.pdf$/;
+// Accepted files. The storage bucket allows the same types.
+export const CV_TYPES = {
+  pdf: "application/pdf",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  doc: "application/msword",
+};
+export type CvType = keyof typeof CV_TYPES;
+export const isCvType = (value: unknown): value is CvType => typeof value === "string" && Object.hasOwn(CV_TYPES, value);
+
+const NEW_CV = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.(pdf|docx|doc)$/;
 
 export const isNewCvPath = (value: string) => NEW_CV.test(value);
 
