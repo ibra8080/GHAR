@@ -21,6 +21,8 @@ type Volunteer = {
   nationality?: string | null;
   years_experience?: number | null;
   humanitarian_experience?: string | null;
+  privacy_confirmed_at?: string | null;
+  keep_for_future?: boolean;
   status: string;
   notes: string;
   interviewer_name: string;
@@ -164,10 +166,10 @@ function VolunteersDashboard() {
   };
 
   const exportCSV = () => {
-    const headers = ["Name", "Email", "Phone", "Country", "Specialty", "Availability", "Medical Profession", "Nationality", "Years of Experience", "LinkedIn", "Status", "Date"];
+    const headers = ["Name", "Email", "Phone", "Country", "Specialty", "Availability", "Medical Profession", "Nationality", "Years of Experience", "LinkedIn", "Keep for Future", "Status", "Date"];
     const rows = filtered.map(v => [
       v.name, v.email, v.phone || '', v.country, v.specialty,
-      v.availability, v.medical_profession, v.nationality, v.years_experience, v.linkedin_url || '', v.status,
+      v.availability, v.medical_profession, v.nationality, v.years_experience, v.linkedin_url || '', v.keep_for_future ? 'Yes' : 'No', v.status,
       new Date(v.created_at).toLocaleDateString()
     ]);
     downloadCsv("ghar-volunteers.csv", [headers, ...rows]);
@@ -255,6 +257,8 @@ function VolunteersDashboard() {
                     { label: "Nationality", value: detailsPopup.nationality },
                     { label: "Years of experience", value: detailsPopup.years_experience },
                   ] : []),
+                  { label: "Privacy notice read", value: detailsPopup.privacy_confirmed_at ? new Date(detailsPopup.privacy_confirmed_at).toLocaleDateString() : '—' },
+                  { label: "Keep for future (2 years)", value: detailsPopup.keep_for_future ? "Yes" : "No" },
                 ].map(({ label, value }) => (
                   <div key={label} className="flex justify-between border-b border-gray-50 pb-2">
                     <span className="text-gray-400">{label}</span>

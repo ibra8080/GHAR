@@ -142,6 +142,8 @@
     "cvHint": "Bitte senden Sie in dieser Phase keine Passkopien, Zeugnisse oder andere sensible Dokumente.",
     "cvFileError": "Bitte wählen Sie eine PDF- oder Word-Datei mit höchstens 10 MB.",
     "cvUploadError": "Der Lebenslauf konnte nicht hochgeladen werden. Bitte versuchen Sie es erneut. Falls es weiterhin nicht klappt, schreiben Sie an info@ghar-ngo.com.",
+    "privacyConfirm": "<label>Ich habe die</label> <notice>Datenschutzhinweise für Freiwillige</notice> <label>zur Kenntnis genommen.</label> *",
+    "keepForFuture": "Freiwillig: Meine Daten dürfen bis zu 2 Jahre gespeichert werden, um mich über künftige Einsatzmöglichkeiten zu informieren. Diese Einwilligung kann ich jederzeit per E-Mail an info@ghar-ngo.com widerrufen.",
     "submitting": "Wird gesendet...",
     "submitApplication": "Bewerbung einreichen",
     "successMessage": "✅ Bewerbung erfolgreich eingereicht! Wir melden uns bald.",
