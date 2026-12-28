@@ -1,6 +1,6 @@
 // The volunteer privacy notice shown in the form. The version is stored with every application,
 // so change it whenever the text changes.
-export const VOLUNTEER_PRIVACY_VERSION = "2026-12-28";
+export const VOLUNTEER_PRIVACY_VERSION = "2026-12-28.2";
 
 type Section = { heading: string; text?: string; items?: string[] };
 type Notice = { title: string; updated: string; sections: Section[]; policyLink: string; close: string };
@@ -22,7 +22,7 @@ export const volunteerPrivacy: Record<"en" | "de" | "ar", Notice> = {
       {
         heading: "2. What information we collect",
         items: [
-          "Name, e-mail address, phone number and country",
+          "Name, e-mail address, phone number and country of residence",
           "Area of expertise, availability and your message",
           "Your CV and, if you provide it, a link to your LinkedIn or Xing profile",
           "For medical volunteers also: profession and medical specialty, nationality, years of professional experience and previous humanitarian experience",
@@ -89,7 +89,7 @@ export const volunteerPrivacy: Record<"en" | "de" | "ar", Notice> = {
       {
         heading: "2. Welche Daten wir erheben",
         items: [
-          "Name, E-Mail-Adresse, Telefonnummer und Land",
+          "Name, E-Mail-Adresse, Telefonnummer und Wohnsitzland",
           "Fachgebiet, Verfügbarkeit und Ihre Nachricht",
           "Ihren Lebenslauf und, falls angegeben, den Link zu Ihrem LinkedIn- oder Xing-Profil",
           "Bei medizinischen Freiwilligen zusätzlich: Beruf und medizinische Fachrichtung, Staatsangehörigkeit, Berufserfahrung in Jahren und bisherige humanitäre Erfahrung",
@@ -156,7 +156,7 @@ export const volunteerPrivacy: Record<"en" | "de" | "ar", Notice> = {
       {
         heading: "2. البيانات التي نجمعها",
         items: [
-          "الاسم والبريد الإلكتروني ورقم الهاتف والبلد",
+          "الاسم والبريد الإلكتروني ورقم الهاتف وبلد الإقامة",
           "مجال التخصص وأوقات التوفر ورسالتك إلينا",
           "سيرتك الذاتية، ورابط حسابك على LinkedIn أو Xing إن أضفته",
           "للمتطوعين الطبيين أيضاً: المهنة والتخصص الطبي، والجنسية، وسنوات الخبرة المهنية، والخبرات الإنسانية السابقة",
