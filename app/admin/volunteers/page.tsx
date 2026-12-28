@@ -166,7 +166,7 @@ function VolunteersDashboard() {
   };
 
   const exportCSV = () => {
-    const headers = ["Name", "Email", "Phone", "Country", "Specialty", "Availability", "Medical Profession", "Nationality", "Years of Experience", "LinkedIn", "Keep for Future", "Status", "Date"];
+    const headers = ["Name", "Email", "Phone", "Country of Residence", "Specialty", "Availability", "Medical Profession", "Nationality", "Years of Experience", "LinkedIn", "Keep for Future", "Status", "Date"];
     const rows = filtered.map(v => [
       v.name, v.email, v.phone || '', v.country, v.specialty,
       v.availability, v.medical_profession, v.nationality, v.years_experience, v.linkedin_url || '', v.keep_for_future ? 'Yes' : 'No', v.status,
@@ -249,7 +249,7 @@ function VolunteersDashboard() {
                 {[
                   { label: "Email", value: detailsPopup.email },
                   { label: "Phone", value: detailsPopup.phone || '—' },
-                  { label: "Country", value: detailsPopup.country },
+                  { label: "Country of Residence", value: detailsPopup.country },
                   { label: "Specialty", value: detailsPopup.specialty },
                   { label: "Availability", value: detailsPopup.availability },
                   ...(detailsPopup.medical_profession ? [
