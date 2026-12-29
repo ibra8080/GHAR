@@ -5,7 +5,7 @@ import { supabase, adminPost } from "@/lib/adminClient";
 import { downloadCsv } from "@/lib/csv";
 import AdminGate from "../AdminGate";
 import { CheckCircle, XCircle, Clock, Download, Search, Filter } from "lucide-react";
-import { generateInvoice, canIssueReceipt } from '@/lib/generateInvoice';
+import { generateNotice } from '@/lib/generateNotice';
 import { getProjects } from "@/sanity/lib/queries";
 
 type Donor = {
@@ -100,12 +100,12 @@ function DonationsDashboard() {
 
   const receiptBadge = (donor: Donor) => {
     if (donor.wants_receipt && donor.address?.trim()) {
-      return <span className="text-xs text-green-700 bg-green-50 px-2 py-1 rounded-full whitespace-nowrap">🧾 Receipt requested</span>;
+      return <span className="text-xs text-green-700 bg-green-50 px-2 py-1 rounded-full whitespace-nowrap">🧾 Notice requested</span>;
     }
     if (donor.wants_receipt) {
       return <span className="text-xs text-amber-700 bg-amber-50 px-2 py-1 rounded-full whitespace-nowrap">⚠️ No address</span>;
     }
-    return <span className="text-xs text-gray-400 bg-gray-50 px-2 py-1 rounded-full whitespace-nowrap">No receipt</span>;
+    return <span className="text-xs text-gray-400 bg-gray-50 px-2 py-1 rounded-full whitespace-nowrap">Not requested</span>;
   };
 
   const handleConfirmAndSend = async (lang: 'de' | 'en', sendEmail: boolean) => {
@@ -176,23 +176,21 @@ function DonationsDashboard() {
     fetchDonors();
   };
 
+  const projectTitleFor = (projectId: string, lang: 'de' | 'en') => {
+    if (projectId === 'general') return lang === 'de' ? 'Allgemeine Spende' : 'General donation';
+    if (projectId === 'zakat') return 'Zakat';
+    return projects.find((p) => p.id === projectId)?.title || '';
+  };
+
   const handleDownloadInvoice = (donor: Donor, lang: 'de' | 'en') => {
-    if (!canIssueReceipt(donor)) {
-      alert('This donor did not request an official receipt (or has no address).');
-      return;
-    }
-    const { doc, receiptNo } = generateInvoice(donor, lang);
-    doc.save(`GHAR-Receipt-${receiptNo}.pdf`);
+    const { doc, refNo } = generateNotice(donor, lang, projectTitleFor(donor.project, lang));
+    doc.save(`${lang === 'de' ? 'Spenden-Eingangsbestaetigung' : 'Donation-Confirmation'}-${refNo}.pdf`);
   };
 
   const handleEmailInvoice = async (donor: Donor, lang: 'de' | 'en') => {
-    if (!canIssueReceipt(donor)) {
-      alert('This donor did not request an official receipt (or has no address).');
-      return;
-    }
     const res = await adminPost('/api/send-invoice', { donorId: donor.id, lang });
     if (res.ok) {
-      alert(`✅ Receipt sent to ${donor.email}`);
+      alert(`✅ Notice sent to ${donor.email}`);
     } else {
       alert('❌ Failed to send email');
     }
@@ -325,9 +323,7 @@ function DonationsDashboard() {
               </p>
               <div className="mb-4">{receiptBadge(confirmPopup.donor)}</div>
               <p className="text-gray-400 text-sm mb-6">
-                {canIssueReceipt(confirmPopup.donor)
-                  ? "Donor requested an official receipt. It will be emailed with the confirmation."
-                  : "Donor did not request an official receipt. Only a confirmation email (no PDF) will be sent."}
+                A confirmation email with the donation notice (PDF) will be sent.
               </p>
               {sendingInvoice ? (
                 <div className="text-center text-gray-400 text-sm py-4">Sending...</div>
@@ -344,7 +340,7 @@ function DonationsDashboard() {
                         onClick={() => handleConfirmAndSend(lang, true)}
                         className="flex items-center justify-center gap-2 bg-primary hover:bg-secondary text-white py-2.5 rounded-lg text-sm font-medium transition-colors"
                       >
-                        📧 {label}{canIssueReceipt(confirmPopup.donor) ? ' + receipt' : ''}
+                        📧 {label} + notice
                       </button>
                     ))}
                   </div>
@@ -461,7 +457,7 @@ function DonationsDashboard() {
         {invoicePopup && (
           <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
             <div className="bg-white rounded-2xl shadow-xl p-8 w-full max-w-sm">
-              <h3 className="text-lg font-bold text-dark mb-2">📄 Generate Invoice</h3>
+              <h3 className="text-lg font-bold text-dark mb-2">📄 Donation Notice</h3>
               <p className="text-gray-400 text-sm mb-6">
                 Select language for <strong>{invoicePopup.name}</strong>
               </p>
@@ -516,7 +512,7 @@ function DonationsDashboard() {
                     <th className="text-left text-xs text-gray-400 font-medium px-4 py-3">Type</th>
                     <th className="text-left text-xs text-gray-400 font-medium px-4 py-3">Country</th>
                     <th className="text-left text-xs text-gray-400 font-medium px-4 py-3">Status</th>
-                    <th className="text-left text-xs text-gray-400 font-medium px-4 py-3">Receipt</th>
+                    <th className="text-left text-xs text-gray-400 font-medium px-4 py-3">Notice</th>
                     <th className="text-left text-xs text-gray-400 font-medium px-4 py-3">Date</th>
                     <th className="text-left text-xs text-gray-400 font-medium px-4 py-3">Actions</th>
                   </tr>
@@ -579,7 +575,7 @@ function DonationsDashboard() {
                                 onClick={() => setInvoicePopup(donor)}
                                 className="text-xs bg-primary/10 text-primary hover:bg-primary hover:text-white px-2 py-1.5 rounded-lg transition-colors font-medium"
                               >
-                                📄 Invoice
+                                📄 Notice
                               </button>
                             )}
                           </div>
