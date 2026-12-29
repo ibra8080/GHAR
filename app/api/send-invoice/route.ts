@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
       .maybeSingle();
     if (!donor) return NextResponse.json({ error: 'Donor not found' }, { status: 404 });
 
-    await sendDonationEmail(donor, lang === 'en' ? 'en' : 'de');
+    await sendDonationEmail(donor, lang === 'en' ? 'en' : 'de', true);
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error('Send invoice error:', error);

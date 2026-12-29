@@ -19,12 +19,12 @@ async function resolveProjectTitle(project: string, lang: string): Promise<strin
   }
 }
 
-// Server only. Official receipt only when the donor asked for it AND gave an address.
-// Otherwise the donor just gets a plain confirmation email (no PDF).
-export async function sendDonationEmail(donor: Donor, lang: 'de' | 'en') {
+// Server only. Official receipt PDFs are attached only when attachReceipt is true (default: false).
+// Webhooks send the plain confirmation email; the admin sends the receipt manually.
+export async function sendDonationEmail(donor: Donor, lang: 'de' | 'en', attachReceipt = false) {
   const { name, email, amount } = donor;
   const projectTitle = await resolveProjectTitle(donor.project || '', lang);
-  const hasReceipt = canIssueReceipt(donor);
+  const hasReceipt = attachReceipt && canIssueReceipt(donor);
   const attachments: { filename: string; content: Buffer }[] = [];
   let receiptNo = '';
 
