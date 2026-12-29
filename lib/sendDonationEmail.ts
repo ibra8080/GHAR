@@ -1,6 +1,7 @@
 import { Resend } from 'resend';
 import { generateNotice } from '@/lib/generateNotice';
 import { getProjects } from '@/sanity/lib/queries';
+import { getSupabaseAdmin } from '@/lib/supabaseAdmin';
 
 type Donor = Parameters<typeof generateNotice>[0] & { email: string; project?: string };
 
@@ -19,9 +20,33 @@ async function resolveProjectTitle(project: string, lang: string): Promise<strin
   }
 }
 
+// Private bucket (supabase/06_donation_notices.sql). A copy of every notice that was sent, never deleted by the code.
+const NOTICE_BUCKET = 'donation-notices';
+
+// Saves exactly the PDF that was e-mailed as <year>/<reference no.>/<DE|EN>-<date>-<time>.pdf (Berlin time).
+// Returns false instead of throwing: the e-mail has already gone out when this runs.
+async function archiveNotice(refNo: string, lang: 'de' | 'en', pdf: Buffer): Promise<boolean> {
+  try {
+    const stamp = new Intl.DateTimeFormat('sv-SE', {
+      timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
+    }).format(new Date()); // 2026-12-29 14:50:03
+    const [date, time] = stamp.split(' ');
+    const path = `${date.slice(0, 4)}/${refNo}/${lang.toUpperCase()}-${date}-${time.replace(/:/g, '')}.pdf`;
+    const { error } = await getSupabaseAdmin().storage
+      .from(NOTICE_BUCKET)
+      .upload(path, pdf, { contentType: 'application/pdf', upsert: false });
+    if (error) throw error;
+    return true;
+  } catch (err) {
+    console.error('Notice e-mailed, but the copy was not saved:', refNo, err);
+    return false;
+  }
+}
+
 // Server only. The donation notice PDF (in the chosen language) is attached only when attachNotice is true (default: false).
 // Webhooks send the plain confirmation email; the admin sends the email with the notice PDF.
-export async function sendDonationEmail(donor: Donor, lang: 'de' | 'en', attachNotice = false) {
+export async function sendDonationEmail(donor: Donor, lang: 'de' | 'en', attachNotice = false): Promise<{ archived: boolean }> {
   const { name, email } = donor;
   const amount = Number(donor.amount).toLocaleString(lang === 'de' ? 'de-DE' : 'en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const projectTitle = await resolveProjectTitle(donor.project || '', lang);
@@ -76,4 +101,8 @@ export async function sendDonationEmail(donor: Donor, lang: 'de' | 'en', attachN
     ...(attachments.length ? { attachments } : {}),
   });
   if (error) throw new Error(error.message);
+
+  // Only the notice emails are archived; the plain confirmation has no PDF.
+  const archived = hasNotice && attachments.length ? await archiveNotice(refNo, lang, attachments[0].content) : true;
+  return { archived };
 }

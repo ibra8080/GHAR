@@ -130,7 +130,9 @@ function DonationsDashboard() {
 
     await supabase.from("donors").update(updateData).eq("id", confirmPopup.donor.id);
     if (sendEmail) {
-      await adminPost('/api/send-invoice', { donorId: confirmPopup.donor.id, lang });
+      const res = await adminPost('/api/send-invoice', { donorId: confirmPopup.donor.id, lang });
+      const result = res.ok ? await res.json().catch(() => null) : null;
+      if (result && result.archived === false) alert('⚠️ The notice was sent, but its copy was not saved.');
     }
     setSendingInvoice(false);
     setConfirmPopup(null);
@@ -190,7 +192,10 @@ function DonationsDashboard() {
   const handleEmailInvoice = async (donor: Donor, lang: 'de' | 'en') => {
     const res = await adminPost('/api/send-invoice', { donorId: donor.id, lang });
     if (res.ok) {
-      alert(`✅ Notice sent to ${donor.email}`);
+      const result = await res.json().catch(() => null);
+      alert(result && result.archived === false
+        ? `⚠️ Notice sent to ${donor.email}, but its copy was not saved.`
+        : `✅ Notice sent to ${donor.email}`);
     } else {
       alert('❌ Failed to send email');
     }
