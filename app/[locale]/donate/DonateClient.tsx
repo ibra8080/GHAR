@@ -598,9 +598,9 @@ export default function DonateClient({
                     <input type="checkbox" checked={wantsReceipt}
                       onChange={(e) => setWantsReceipt(e.target.checked)} className="mt-1" />
                     <span className="text-sm text-dark">
-                      {locale === "ar" ? "أحتاج إيصال ضريبي رسمي (Zuwendungsbestätigung)" :
-                       locale === "de" ? "Ich benötige eine offizielle Zuwendungsbestätigung (Spendenbescheinigung)" :
-                       "I need an official tax donation receipt (Zuwendungsbestätigung)"}
+                      {locale === "ar" ? "أرغب في الحصول على إشعار تبرع" :
+                       locale === "de" ? "Ich möchte eine Spenden-Eingangsbestätigung" :
+                       "I would like a confirmation of receipt"}
                     </span>
                   </label>
 
@@ -620,11 +620,6 @@ export default function DonateClient({
                       <input type="text" value={addrCountry} onChange={(e) => setAddrCountry(e.target.value)}
                         placeholder={locale === "ar" ? "الدولة *" : locale === "de" ? "Land *" : "Country *"}
                         className="border border-gray-200 rounded-lg px-4 py-3 text-sm text-dark focus:outline-none focus:border-primary transition-colors" />
-                      <p className="text-xs text-gray-500">
-                        {locale === "ar" ? "العنوان مطلوب قانونياً لإصدار الإيصال الضريبي." :
-                         locale === "de" ? "Die Anschrift ist für die Zuwendungsbestätigung gesetzlich erforderlich." :
-                         "Your address is legally required to issue the tax receipt."}
-                      </p>
                     </div>
                   )}
                 </div>
