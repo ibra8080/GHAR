@@ -19,8 +19,8 @@ async function resolveProjectTitle(project: string, lang: string): Promise<strin
   }
 }
 
-// Server only. The donation notice PDFs (German + English) are attached only when attachNotice is true (default: false).
-// Webhooks send the plain confirmation email; the admin sends the email with the notice PDFs.
+// Server only. The donation notice PDF (in the chosen language) is attached only when attachNotice is true (default: false).
+// Webhooks send the plain confirmation email; the admin sends the email with the notice PDF.
 export async function sendDonationEmail(donor: Donor, lang: 'de' | 'en', attachNotice = false) {
   const { name, email } = donor;
   const amount = Number(donor.amount).toLocaleString(lang === 'de' ? 'de-DE' : 'en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -30,17 +30,13 @@ export async function sendDonationEmail(donor: Donor, lang: 'de' | 'en', attachN
   let refNo = '';
 
   if (hasNotice) {
-    const [titleDe, titleEn] = await Promise.all([
-      resolveProjectTitle(donor.project || '', 'de'),
-      resolveProjectTitle(donor.project || '', 'en'),
-    ]);
-    const de = generateNotice(donor, 'de', titleDe);
-    const en = generateNotice(donor, 'en', titleEn);
-    refNo = de.refNo;
-    attachments.push(
-      { filename: `Spenden-Eingangsbestaetigung-${refNo}.pdf`, content: Buffer.from(de.doc.output('arraybuffer')) },
-      { filename: `Donation-Confirmation-${refNo}-EN.pdf`, content: Buffer.from(en.doc.output('arraybuffer')) }
-    );
+    // One PDF, in the language the admin chose.
+    const { doc, refNo: ref } = generateNotice(donor, lang, projectTitle);
+    refNo = ref;
+    attachments.push({
+      filename: lang === 'de' ? `Spenden-Eingangsbestaetigung-${refNo}.pdf` : `Donation-Confirmation-${refNo}.pdf`,
+      content: Buffer.from(doc.output('arraybuffer')),
+    });
   }
 
   const subject = hasNotice
