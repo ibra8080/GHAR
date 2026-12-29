@@ -61,7 +61,7 @@ export function generateNoticeNumber(donorId: string, date: string): string {
 
 export function generateNotice(donor: NoticeDonor, lang: 'de' | 'en', projectTitle: string) {
   const t = TEXTS[lang];
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
   const refNo = generateNoticeNumber(donor.id, donor.created_at);
   const donationDate = new Date(donor.created_at).toLocaleDateString('de-DE', {
     day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Berlin',

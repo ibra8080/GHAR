@@ -91,11 +91,11 @@ export async function POST(req: NextRequest) {
       .maybeSingle();
     if (updateError) throw updateError;
 
-    // Donors who asked for a notice are handled like bank transfers: the admin reviews and sends it.
-    // Everyone else gets the confirmation email with the notice PDFs right away.
+    // Donors who asked for a notice are handled like bank transfers: the admin reviews and sends it (with the PDFs).
+    // Everyone else gets the plain confirmation email (no attachment) right away.
     if (confirmed && !confirmed.wants_receipt) {
       try {
-        await sendDonationEmail(confirmed, 'de', true);
+        await sendDonationEmail(confirmed, 'de');
       } catch (emailError) {
         console.error('Donation confirmed, but the e-mail failed:', confirmed.id, emailError);
       }

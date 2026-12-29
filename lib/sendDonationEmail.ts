@@ -22,7 +22,8 @@ async function resolveProjectTitle(project: string, lang: string): Promise<strin
 // Server only. The donation notice PDFs (German + English) are attached only when attachNotice is true (default: false).
 // Webhooks send the plain confirmation email; the admin sends the email with the notice PDFs.
 export async function sendDonationEmail(donor: Donor, lang: 'de' | 'en', attachNotice = false) {
-  const { name, email, amount } = donor;
+  const { name, email } = donor;
+  const amount = Number(donor.amount).toLocaleString(lang === 'de' ? 'de-DE' : 'en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const projectTitle = await resolveProjectTitle(donor.project || '', lang);
   const hasNotice = attachNotice;
   const attachments: { filename: string; content: Buffer }[] = [];
@@ -54,21 +55,17 @@ export async function sendDonationEmail(donor: Donor, lang: 'de' | 'en', attachN
       ? `vielen Dank für Ihre großzügige Spende in Höhe von €${amount} an die German Humanitarian Relief Organization e.V. Im Anhang finden Sie Ihre Spenden-Eingangsbestätigung. Bei Fragen stehen wir Ihnen gerne zur Verfügung.`
       : `Thank you for your generous donation of €${amount} to German Humanitarian Relief Organization e.V. Attached is your confirmation of receipt. If you have any questions, please do not hesitate to contact us.`;
   } else {
+    // Same text as the notice email, without the sentence about the attachment.
     body = lang === 'de'
-      ? `vielen Dank für Ihre großzügige Spende in Höhe von €${amount} an die German Humanitarian Relief Organization e.V. Wir bestätigen den Eingang Ihrer Spende.\n\nFalls Sie eine Zuwendungsbestätigung für das Finanzamt benötigen, antworten Sie bitte auf diese E-Mail und teilen Sie uns Ihre vollständige Anschrift mit.`
-      : `Thank you for your generous donation of €${amount} to German Humanitarian Relief Organization e.V. We confirm that your donation has been received.\n\nIf you need an official tax donation receipt, please reply to this email with your full postal address.`;
+      ? `vielen Dank für Ihre großzügige Spende in Höhe von €${amount} an die German Humanitarian Relief Organization e.V. Bei Fragen stehen wir Ihnen gerne zur Verfügung.`
+      : `Thank you for your generous donation of €${amount} to German Humanitarian Relief Organization e.V. If you have any questions, please do not hesitate to contact us.`;
   }
 
-  // The plain confirmation email explains that the project is not part of a tax receipt;
-  // the email with the notice PDFs just names the project.
+  // Same project line with or without the notice PDFs.
   const projectLine = projectTitle
-    ? (hasNotice
-        ? (lang === 'de'
-            ? `\n\nIhre Spende wurde für das Projekt „${projectTitle}“ eingegangen.`
-            : `\n\nYour donation was received for the project "${projectTitle}".`)
-        : (lang === 'de'
-            ? `\n\nIhre Spende wurde für das Projekt „${projectTitle}“ eingegangen. Diese Angabe dient nur Ihrer Information und ist nicht Teil der Zuwendungsbestätigung.`
-            : `\n\nYour donation was received for the project "${projectTitle}". This information is for your reference only and is not part of the official donation receipt.`))
+    ? (lang === 'de'
+        ? `\n\nIhre Spende wurde für das Projekt „${projectTitle}“ eingegangen.`
+        : `\n\nYour donation was received for the project "${projectTitle}".`)
     : '';
 
   const closing = lang === 'de'
