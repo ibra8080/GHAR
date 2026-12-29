@@ -5,7 +5,7 @@ import { supabase, adminPost } from "@/lib/adminClient";
 import { downloadCsv } from "@/lib/csv";
 import AdminGate from "../AdminGate";
 import { CheckCircle, XCircle, Clock, Download, Search, Filter } from "lucide-react";
-import { generateNotice } from '@/lib/generateNotice';
+import { generateNotice, generateNoticeNumber } from '@/lib/generateNotice';
 import { getProjects } from "@/sanity/lib/queries";
 
 type Donor = {
@@ -197,8 +197,10 @@ function DonationsDashboard() {
   };
 
   const filtered = donors.filter((d) => {
-    const matchSearch = d.name?.toLowerCase().includes(search.toLowerCase()) ||
-      d.email?.toLowerCase().includes(search.toLowerCase());
+    const q = search.trim().toLowerCase();
+    const matchSearch = d.name?.toLowerCase().includes(q) ||
+      d.email?.toLowerCase().includes(q) ||
+      (!!d.id && !!d.created_at && generateNoticeNumber(d.id, d.created_at).toLowerCase().includes(q));
     const matchStatus = filterStatus === "all" || d.status === filterStatus;
     const matchMethod = filterMethod === "all" || d.payment_method === filterMethod;
     return matchSearch && matchStatus && matchMethod;
@@ -287,7 +289,7 @@ function DonationsDashboard() {
         <div className="bg-white rounded-xl border border-gray-100 p-4 mb-4 flex flex-wrap gap-3 items-center">
           <div className="flex items-center gap-2 flex-1 min-w-48">
             <Search size={16} className="text-gray-400" />
-            <input type="text" placeholder="Search by name or email..."
+            <input type="text" placeholder="Search by name, email or reference no."
               value={search} onChange={(e) => setSearch(e.target.value)}
               className="text-sm focus:outline-none w-full" />
           </div>
